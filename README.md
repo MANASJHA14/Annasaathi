@@ -1,7 +1,6 @@
 # AnnaSaathi — भरोसेमंद सौदा, सही दाम
 
-> **A Moderated Trust Layer for Informal Farmgate Trade**  
-> https://github.com/manavsetia008/Annasaathi
+> **A Moderated Trust Layer for Informal Farmgate Trade**
 
 ---
 
