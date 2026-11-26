@@ -1,0 +1,151 @@
+{% extends "base.html" %}
+
+{% block title %}Admin Moderation Queue - AnnaSaathi{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1>Admin Moderation Queue</h1>
+    <p>Audit trail, outlier price detection, and quality grievance monitoring.</p>
+  </div>
+  <div style="display: flex; gap: 0.5rem; align-items: center;">
+    <form method="POST" action="{{ url_for('admin_fast_forward') }}" style="display: inline-flex; gap: 0.5rem; margin: 0;">
+      <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+      <button type="submit" name="hours" value="24" class="btn btn-sm btn-secondary">
+        Fast-Forward +24h
+      </button>
+      <button type="submit" name="hours" value="48" class="btn btn-sm btn-secondary">
+        Fast-Forward +48h
+      </button>
+    </form>
+  </div>
+</div>
+
+<!-- Section 1: Flagged Deals -->
+<h2 class="section-title">
+  Flagged Deals &amp; Outliers ({{ flagged_deals|length }})
+</h2>
+
+{% if flagged_deals %}
+<div class="table-responsive">
+  <table>
+    <thead>
+      <tr>
+        <th>Deal #</th>
+        <th>Farmer</th>
+        <th>Buyer</th>
+        <th>Value (₹)</th>
+        <th>Flag Reason</th>
+        <th>Status</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for d in flagged_deals %}
+        <tr>
+          <td><strong>#{{ d.id }}</strong></td>
+          <td><a href="{{ url_for('trust_view', user_id=d.farmer_id) }}" style="font-weight: 600;" title="Inspect Farmer AgriTrust Score">{{ d.farmer }}</a></td>
+          <td><a href="{{ url_for('trust_view', user_id=d.buyer_id) }}" style="font-weight: 600;" title="Inspect Buyer AgriTrust Score">{{ d.buyer }}</a></td>
+          <td>₹{{ d.agreed_value or d.proposed_value or "-" }}</td>
+          <td>
+            <span class="badge" style="background: #FEE2E2; color: #991B1B; border: 1px solid #FCA5A5;">
+              {{ d.flag_reason }}
+            </span>
+          </td>
+          <td><span class="badge badge-district">{{ d.status }}</span></td>
+        </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% else %}
+<div class="card" style="padding: 1.25rem; margin-bottom: 2rem; color: var(--text-muted);">
+  No deals are currently flagged. System is operating normally.
+</div>
+{% endif %}
+
+<!-- Section 2: Quality Notices -->
+<h2 class="section-title" style="margin-top: 2rem;">
+  Input Quality Grievance Notices ({{ notices|length }})
+</h2>
+
+{% if notices %}
+<div class="table-responsive">
+  <table>
+    <thead>
+      <tr>
+        <th>Notice ID</th>
+        <th>Farmer</th>
+        <th>Dealer / Store</th>
+        <th>Product &amp; Batch</th>
+        <th>Created</th>
+        <th>Status</th>
+        <th style="text-align: right;">View Note</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for n in notices %}
+        <tr>
+          <td><strong>AS-QN-{{ n.id }}</strong></td>
+          <td><a href="{{ url_for('trust_view', user_id=n.farmer_id) }}" style="font-weight: 600;" title="Inspect Farmer AgriTrust Score">{{ n.farmer_name }}</a></td>
+          <td>{{ n.dealer_name or n.dealer_name_free }}</td>
+          <td>
+            <strong>{{ n.product }}</strong>
+            <div style="font-size: 0.85rem; color: var(--text-muted);">Batch: {{ n.batch_no }}</div>
+          </td>
+          <td>{{ n.created_at }}</td>
+          <td>
+            {% if n.status == 'open' %}
+              <span class="badge role-buyer" style="font-weight: 700;">
+                Open (48h Window)
+              </span>
+            {% else %}
+              <span class="badge badge-district">{{ n.status|title }}</span>
+            {% endif %}
+          </td>
+          <td style="text-align: right;">
+            <a href="{{ url_for('view_notice', notice_id=n.id) }}" class="btn btn-sm btn-secondary">
+              View Memorandum
+            </a>
+          </td>
+        </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% else %}
+<div class="card" style="padding: 1.25rem; margin-bottom: 2rem; color: var(--text-muted);">
+  No quality notices currently on file.
+</div>
+{% endif %}
+
+<!-- Section 3: Audit Trail Log -->
+<h2 class="section-title" style="margin-top: 2rem;">
+  System Audit Trail Log
+</h2>
+
+<div class="table-responsive">
+  <table>
+    <thead>
+      <tr>
+        <th>Timestamp</th>
+        <th>Actor</th>
+        <th>Action</th>
+        <th>Target</th>
+        <th>Note</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for a in audit_logs %}
+        <tr>
+          <td><span style="font-size: 0.88rem; color: var(--text-muted);">{{ a.at }}</span></td>
+          <td><code>{{ a.actor }}</code></td>
+          <td><strong>{{ a.action }}</strong></td>
+          <td>{{ a.target_type }}:{{ a.target_id }}</td>
+          <td>{{ a.note or "-" }}</td>
+        </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+{% endblock %}

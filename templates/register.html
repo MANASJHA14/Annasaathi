@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+
+{% block title %}{{ t("register") }} - AnnaSaathi{% endblock %}
+
+{% block content %}
+<div style="max-width: 540px; margin: 1.5rem auto;">
+  <div class="card">
+    <div class="card-header">
+      <h2 class="card-title">{{ t("register") }}</h2>
+      <p style="margin: 0.25rem 0 0; font-size: 0.95rem; color: var(--text-muted);">
+        Create your direct trading account with complete data privacy
+      </p>
+    </div>
+
+    <form method="POST" action="{{ url_for('register') }}">
+      <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+
+      <div class="form-group">
+        <label for="role">Registering as:</label>
+        <select id="role" name="role" required>
+          <option value="farmer">Farmer (किसान - Sell produce &amp; report inputs)</option>
+          <option value="buyer">Buyer (व्यापारी - Buy produce direct)</option>
+        </select>
+      </div>
+
+      <div class="form-group">
+        <label for="name">Full Name</label>
+        <input type="text" id="name" name="name" placeholder="e.g. Ramesh Kumar" required>
+      </div>
+
+      <div class="form-group">
+        <label for="phone">{{ t("phone") }} (10 digits)</label>
+        <input type="tel" id="phone" name="phone" placeholder="e.g. 9876543210" pattern="[0-9]{10}" required>
+        <small class="form-text">Mobile number is masked and only revealed upon mutual agreement.</small>
+      </div>
+
+      <div class="form-group">
+        <label for="password">{{ t("password") }}</label>
+        <input type="password" id="password" name="password" minlength="6" placeholder="Choose a secure password" required>
+        <small class="form-text">Minimum 6 characters.</small>
+      </div>
+
+      <div class="form-group" id="fpo-group">
+        <label for="fpo_name">FPO Name (Optional)</label>
+        <input type="text" id="fpo_name" name="fpo_name" placeholder="e.g. Kisan Samriddhi FPO (Self-declared)">
+        <small class="form-text">Self-declared label for Farmer Producer Organization members.</small>
+      </div>
+
+      <!-- DPDP Act 2023 Consent Checkbox -->
+      <div class="form-group" style="background: var(--bg-muted); padding: 1rem 1.15rem; border-radius: var(--radius); border: 1px solid var(--border);">
+        <div class="form-check">
+          <input type="checkbox" id="consent" name="consent" value="1" required>
+          <label for="consent" style="margin-bottom: 0; font-size: 0.92rem; font-weight: normal; color: var(--text);">
+            <strong>{{ t("consent") }}:</strong> I understand that AnnaSaathi does not collect Aadhaar or biometric data. My contact information is only revealed to counterparties when we mutually confirm a produce negotiation.
+          </label>
+        </div>
+      </div>
+
+      <div style="margin-top: 1.5rem;">
+        <button type="submit" class="btn btn-primary btn-block" style="padding: 0.8rem;">
+          {{ t("register") }}
+        </button>
+      </div>
+    </form>
+
+    <div style="text-align: center; font-size: 0.92rem; border-top: 1px solid var(--border); padding: 1.15rem; background: var(--bg-muted);">
+      Already have an account? <a href="{{ url_for('login') }}" style="color: var(--primary); font-weight: 700;">{{ t("login") }}</a>
+    </div>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,191 @@
+{% extends "base.html" %}
+
+{% block title %}Crop Marketplace - AnnaSaathi{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1>Crop Marketplace</h1>
+    <p>Direct produce offerings posted by registered farmers across regional markets.</p>
+  </div>
+  <div>
+    {% if session.get('uid') and session.get('role') == 'farmer' %}
+      <a href="{{ url_for('post_listing') }}" class="btn btn-primary">
+        + Post Crop Lot
+      </a>
+    {% elif not session.get('uid') %}
+      <a href="{{ url_for('login') }}" class="btn btn-primary">
+        + Post Crop Lot
+      </a>
+    {% endif %}
+  </div>
+</div>
+
+<!-- Search & Filter Card -->
+<div class="filter-card">
+  <form method="get" action="{{ url_for('listings') }}">
+    <div class="filter-grid">
+      <div class="filter-search-wrap">
+        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="11" cy="11" r="8"></circle>
+          <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+        </svg>
+        <input
+          type="text"
+          id="listings_search_input"
+          name="q"
+          placeholder="Type to search (e.g. 'wh', 'wheat', 'ramesh', farmer)..."
+          value="{{ query }}"
+          oninput="liveFilterListings()"
+          autocomplete="off"
+          aria-label="Search by crop or farmer name"
+        />
+      </div>
+
+      <div class="filter-select-wrap">
+        <select id="listings_crop_select" name="crop" onchange="liveFilterListings()" aria-label="Filter by crop">
+          <option value="">All Crops ({{ crops|length }})</option>
+          {% for c in crops %}
+            <option value="{{ c }}" {% if c == selected_crop %}selected{% endif %}>{{ c }}</option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <div class="filter-actions-wrap">
+        <button type="submit" class="btn btn-primary">
+          Filter Lots
+        </button>
+
+        {% if query or selected_crop %}
+          <a href="{{ url_for('listings') }}" class="btn btn-secondary">
+            Reset
+          </a>
+        {% endif %}
+      </div>
+    </div>
+  </form>
+</div>
+
+<div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.75rem; font-size: 0.9rem; color: var(--text-muted);">
+  <span id="listings_counter_text">Showing <strong>{{ listings|length }}</strong> available crop offerings{% if query %} matching "<em>{{ query }}</em>"{% endif %}{% if selected_crop %} for <strong>{{ selected_crop }}</strong>{% endif %}</span>
+</div>
+
+{% if listings %}
+<div class="table-responsive">
+  <table class="listings-table">
+    <thead>
+      <tr>
+        <th style="width: 70px;">ID</th>
+        <th>Farmer</th>
+        <th>Crop</th>
+        <th>Quantity</th>
+        <th>Asking Price</th>
+        <th>Valid Until</th>
+        <th style="text-align: right;">Action</th>
+      </tr>
+    </thead>
+    <tbody id="listings_table_body">
+    {% for l in listings %}
+      <tr class="listing-row" data-farmer="{{ l.farmer|lower }}" data-crop="{{ l.crop|lower }}">
+        <td>
+          <span style="font-weight: 700; color: var(--text-muted);">#{{ l.id }}</span>
+        </td>
+        <td>
+          <span style="font-weight: 600;">{{ l.farmer }}</span>
+        </td>
+        <td>
+          <span class="badge badge-crop">
+            {{ l.crop }}
+          </span>
+        </td>
+        <td>
+          <span style="font-weight: 600; font-size: 1rem;">{{ l.quantity }}</span>
+          <span style="color: var(--text-muted); font-size: 0.88rem;">quintals</span>
+        </td>
+        <td>
+          <span class="badge badge-price">₹{{ l.price }} <span style="font-weight: normal; font-size: 0.82rem;">/ qt</span></span>
+        </td>
+        <td>
+          <span style="color: var(--text-muted); font-size: 0.92rem;">{{ l.expiry }}</span>
+        </td>
+        <td style="text-align: right;">
+          {% if session.get('uid') %}
+            <form method="POST" action="{{ url_for('contact_listing_route', listing_id=l.id) }}" style="display: inline; margin: 0; padding: 0;">
+              <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+              <button type="submit" class="btn btn-sm btn-primary">
+                {{ t("contact") }}
+              </button>
+            </form>
+          {% else %}
+            <a href="{{ url_for('login') }}" class="btn btn-sm btn-secondary">
+              {{ t("login") }}
+            </a>
+          {% endif %}
+        </td>
+      </tr>
+    {% endfor %}
+      <tr id="listings_live_empty_row" style="display: none;">
+        <td colspan="7" style="text-align: center; padding: 2rem 1rem; color: var(--text-muted);">
+          No crop offerings matched your search. Try typing a different crop or farmer name.
+        </td>
+      </tr>
+    </tbody>
+  </table>
+</div>
+{% else %}
+<div class="card" style="text-align: center; padding: 2.5rem 1.5rem;">
+  <h3>No Active Listings Available</h3>
+  <p style="max-width: 450px; margin: 0.5rem auto 1.5rem;">There are currently no open crop offerings matching your criteria.</p>
+  <div>
+    {% if query or selected_crop %}
+      <a href="{{ url_for('listings') }}" class="btn btn-primary">Clear Filters &amp; View All</a>
+    {% elif session.get('uid') %}
+      <a href="{{ url_for('index') }}" class="btn btn-primary">Return to Dashboard</a>
+    {% else %}
+      <a href="{{ url_for('login') }}" class="btn btn-primary">{{ t("login") }} to Post Produce</a>
+    {% endif %}
+  </div>
+</div>
+{% endif %}
+
+<script>
+  function liveFilterListings() {
+    var searchInput = document.getElementById('listings_search_input');
+    var cropSelect = document.getElementById('listings_crop_select');
+    var q = (searchInput ? searchInput.value : '').trim().toLowerCase();
+    var crop = (cropSelect ? cropSelect.value : '').trim().toLowerCase();
+
+    var rows = document.querySelectorAll('#listings_table_body tr.listing-row');
+    var visibleCount = 0;
+
+    rows.forEach(function(row) {
+      var farmer = row.getAttribute('data-farmer') || '';
+      var cropName = row.getAttribute('data-crop') || '';
+      var combined = farmer + ' ' + cropName;
+
+      var matchesQuery = !q || combined.indexOf(q) !== -1;
+      var matchesCrop = !crop || cropName === crop;
+
+      if (matchesQuery && matchesCrop) {
+        row.style.display = '';
+        visibleCount++;
+      } else {
+        row.style.display = 'none';
+      }
+    });
+
+    var counter = document.getElementById('listings_counter_text');
+    if (counter) {
+      counter.innerHTML = 'Showing <strong>' + visibleCount + '</strong> available crop offerings' + 
+        (q ? ' matching "<em>' + q + '</em>"' : '') + 
+        (crop ? ' for <strong>' + crop + '</strong>' : '');
+    }
+
+    var emptyRow = document.getElementById('listings_live_empty_row');
+    if (emptyRow) {
+      emptyRow.style.display = (visibleCount === 0) ? '' : 'none';
+    }
+  }
+</script>
+
+{% endblock %}

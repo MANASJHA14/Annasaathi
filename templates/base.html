@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="{{ session.get('lang', 'en') }}">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{% block title %}{{ t("tagline") }}{% endblock %} - AnnaSaathi</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}?v=3.1">
+  <script src="{{ url_for('static', filename='theme.js') }}"></script>
+  {% block extra_head %}{% endblock %}
+</head>
+<body>
+
+  <!-- Site Header -->
+  <header class="site-header no-print">
+    <div class="container nav-wrap">
+      <!-- Left: Brand -->
+      <a href="{{ url_for('index') }}" class="brand" aria-label="AnnaSaathi Home">
+        <div>
+          <span class="brand-title">AnnaSaathi</span>
+          <span class="brand-tagline">{{ t("tagline") }}</span>
+        </div>
+      </a>
+
+      <!-- Center: Main Navigation Links with Generous Spacing -->
+      <nav class="nav-center" aria-label="Primary Navigation">
+        <a href="{{ url_for('index') }}">{{ t("home") }}</a>
+        <a href="{{ url_for('prices') }}">{{ t("prices") }}</a>
+        <a href="{{ url_for('listings') }}">{{ t("listings") }}</a>
+        <a href="{{ url_for('dealers') }}">{{ t("dealers") }}</a>
+        <a href="{{ url_for('privacy') }}">{{ t("privacy") }}</a>
+      </nav>
+
+      <!-- Right: Auth Actions & Utility Toggles -->
+      <div class="nav-right-group">
+        <div class="nav-auth-links">
+          {% if session.get('uid') %}
+            <a href="{{ url_for('my_deals') }}" class="btn btn-sm btn-secondary">{{ t("my_deals") }}</a>
+            {% if session.get('role') == 'admin' %}
+              <a href="{{ url_for('admin_queue') }}" class="admin-nav-link">{{ t("admin") }}</a>
+            {% endif %}
+            <a href="{{ url_for('logout') }}" class="btn btn-sm btn-secondary">{{ t("logout") }}</a>
+          {% else %}
+            <a href="{{ url_for('login') }}" class="btn btn-sm btn-secondary">{{ t("login") }}</a>
+            <a href="{{ url_for('register') }}" class="btn btn-sm btn-accent">{{ t("register") }}</a>
+          {% endif %}
+        </div>
+
+        <!-- Utility Toggles (Language & Dark/Light Mode) -->
+        <div class="nav-utility-pills">
+          {% if session.get('lang') == 'hi' %}
+            <a href="{{ url_for('set_lang', code='en') }}" class="lang-switch" title="Switch to English">English</a>
+          {% else %}
+            <a href="{{ url_for('set_lang', code='hi') }}" class="lang-switch" title="हिंदी में बदलें">हिंदी</a>
+          {% endif %}
+          <button type="button" id="theme-toggle-btn" class="theme-toggle" aria-label="Toggle Theme">Dark Mode</button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Flash Messages -->
+  <div class="container flash-container no-print" style="margin-top: 1rem;">
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        {% for category, message in messages %}
+          <div class="alert alert-{{ category if category != 'error' else 'danger' }}" role="alert">
+            <span>{{ message }}</span>
+            <button type="button" onclick="this.parentElement.remove()" style="background: none; border: none; font-size: 1.25rem; cursor: pointer; color: inherit; line-height: 1;">&times;</button>
+          </div>
+        {% endfor %}
+      {% endif %}
+    {% endwith %}
+  </div>
+
+  <!-- Main Content Body -->
+  <main class="site-main">
+    <div class="container">
+      {% block content %}{% endblock %}
+    </div>
+  </main>
+
+  <!-- Compact & Elegant Footer -->
+  <footer class="site-footer no-print">
+    <div class="container footer-wrap">
+      <div class="footer-left">
+        <strong>AnnaSaathi</strong> &mdash; <span>{{ t("tagline") }}</span>
+      </div>
+      <div class="footer-links">
+        <a href="{{ url_for('index') }}">{{ t("home") }}</a>
+        <a href="{{ url_for('prices') }}">{{ t("prices") }}</a>
+        <a href="{{ url_for('listings') }}">{{ t("listings") }}</a>
+        <a href="{{ url_for('dealers') }}">{{ t("dealers") }}</a>
+        <a href="{{ url_for('privacy') }}">{{ t("privacy") }}</a>
+      </div>
+    </div>
+  </footer>
+
+</body>
+</html>

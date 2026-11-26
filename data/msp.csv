@@ -1,0 +1,71 @@
+commodity,season,msp,effective_from,source,status
+Paddy (Common),Kharif KMS 2021-22,1940,2021-10-01,DESAGRI MSP statement (12.12.2025),official
+Paddy (Common),Kharif KMS 2022-23,2040,2022-10-01,DESAGRI MSP statement (12.12.2025),official
+Paddy (Common),Kharif KMS 2023-24,2183,2023-10-01,DESAGRI MSP statement (12.12.2025),official
+Paddy (Common),Kharif KMS 2024-25,2300,2024-10-01,DESAGRI MSP statement (12.12.2025),official
+Paddy (Common),Kharif KMS 2025-26,2369,2025-10-01,DESAGRI MSP statement (12.12.2025),official
+Maize,Kharif KMS 2021-22,1870,2021-10-01,DESAGRI MSP statement (12.12.2025),official
+Maize,Kharif KMS 2022-23,1962,2022-10-01,DESAGRI MSP statement (12.12.2025),official
+Maize,Kharif KMS 2023-24,2090,2023-10-01,DESAGRI MSP statement (12.12.2025),official
+Maize,Kharif KMS 2024-25,2225,2024-10-01,DESAGRI MSP statement (12.12.2025),official
+Maize,Kharif KMS 2025-26,2400,2025-10-01,DESAGRI MSP statement (12.12.2025),official
+Arhar (Tur),Kharif KMS 2021-22,6300,2021-10-01,DESAGRI MSP statement (12.12.2025),official
+Arhar (Tur),Kharif KMS 2022-23,6600,2022-10-01,DESAGRI MSP statement (12.12.2025),official
+Arhar (Tur),Kharif KMS 2023-24,7000,2023-10-01,DESAGRI MSP statement (12.12.2025),official
+Arhar (Tur),Kharif KMS 2024-25,7550,2024-10-01,DESAGRI MSP statement (12.12.2025),official
+Arhar (Tur),Kharif KMS 2025-26,8000,2025-10-01,DESAGRI MSP statement (12.12.2025),official
+Moong,Kharif KMS 2021-22,7275,2021-10-01,DESAGRI MSP statement (12.12.2025),official
+Moong,Kharif KMS 2022-23,7755,2022-10-01,DESAGRI MSP statement (12.12.2025),official
+Moong,Kharif KMS 2023-24,8558,2023-10-01,DESAGRI MSP statement (12.12.2025),official
+Moong,Kharif KMS 2024-25,8682,2024-10-01,DESAGRI MSP statement (12.12.2025),official
+Moong,Kharif KMS 2025-26,8768,2025-10-01,DESAGRI MSP statement (12.12.2025),official
+Urad,Kharif KMS 2021-22,6300,2021-10-01,DESAGRI MSP statement (12.12.2025),official
+Urad,Kharif KMS 2022-23,6600,2022-10-01,DESAGRI MSP statement (12.12.2025),official
+Urad,Kharif KMS 2023-24,6950,2023-10-01,DESAGRI MSP statement (12.12.2025),official
+Urad,Kharif KMS 2024-25,7400,2024-10-01,DESAGRI MSP statement (12.12.2025),official
+Urad,Kharif KMS 2025-26,7800,2025-10-01,DESAGRI MSP statement (12.12.2025),official
+Wheat,Rabi RMS 2021-22,1975,2021-04-01,DESAGRI MSP statement (12.12.2025),official
+Wheat,Rabi RMS 2022-23,2015,2022-04-01,DESAGRI MSP statement (12.12.2025),official
+Wheat,Rabi RMS 2023-24,2125,2023-04-01,DESAGRI MSP statement (12.12.2025),official
+Wheat,Rabi RMS 2024-25,2275,2024-04-01,DESAGRI MSP statement (12.12.2025),official
+Wheat,Rabi RMS 2025-26,2425,2025-04-01,DESAGRI MSP statement (12.12.2025),official
+Wheat,Rabi RMS 2026-27,2585,2026-04-01,DESAGRI MSP statement (12.12.2025),official
+Barley,Rabi RMS 2021-22,1600,2021-04-01,DESAGRI MSP statement (12.12.2025),official
+Barley,Rabi RMS 2022-23,1635,2022-04-01,DESAGRI MSP statement (12.12.2025),official
+Barley,Rabi RMS 2023-24,1735,2023-04-01,DESAGRI MSP statement (12.12.2025),official
+Barley,Rabi RMS 2024-25,1850,2024-04-01,DESAGRI MSP statement (12.12.2025),official
+Barley,Rabi RMS 2025-26,1980,2025-04-01,DESAGRI MSP statement (12.12.2025),official
+Barley,Rabi RMS 2026-27,2150,2026-04-01,DESAGRI MSP statement (12.12.2025),official
+Gram,Rabi RMS 2021-22,5100,2021-04-01,DESAGRI MSP statement (12.12.2025),official
+Gram,Rabi RMS 2022-23,5230,2022-04-01,DESAGRI MSP statement (12.12.2025),official
+Gram,Rabi RMS 2023-24,5335,2023-04-01,DESAGRI MSP statement (12.12.2025),official
+Gram,Rabi RMS 2024-25,5440,2024-04-01,DESAGRI MSP statement (12.12.2025),official
+Gram,Rabi RMS 2025-26,5650,2025-04-01,DESAGRI MSP statement (12.12.2025),official
+Gram,Rabi RMS 2026-27,5875,2026-04-01,DESAGRI MSP statement (12.12.2025),official
+Masur (Lentil),Rabi RMS 2021-22,5100,2021-04-01,DESAGRI MSP statement (12.12.2025),official
+Masur (Lentil),Rabi RMS 2022-23,5500,2022-04-01,DESAGRI MSP statement (12.12.2025),official
+Masur (Lentil),Rabi RMS 2023-24,6000,2023-04-01,DESAGRI MSP statement (12.12.2025),official
+Masur (Lentil),Rabi RMS 2024-25,6425,2024-04-01,DESAGRI MSP statement (12.12.2025),official
+Masur (Lentil),Rabi RMS 2025-26,6700,2025-04-01,DESAGRI MSP statement (12.12.2025),official
+Masur (Lentil),Rabi RMS 2026-27,7000,2026-04-01,DESAGRI MSP statement (12.12.2025),official
+Rapeseed & Mustard,Rabi RMS 2021-22,4650,2021-04-01,DESAGRI MSP statement (12.12.2025),official
+Rapeseed & Mustard,Rabi RMS 2022-23,5050,2022-04-01,DESAGRI MSP statement (12.12.2025),official
+Rapeseed & Mustard,Rabi RMS 2023-24,5450,2023-04-01,DESAGRI MSP statement (12.12.2025),official
+Rapeseed & Mustard,Rabi RMS 2024-25,5650,2024-04-01,DESAGRI MSP statement (12.12.2025),official
+Rapeseed & Mustard,Rabi RMS 2025-26,5950,2025-04-01,DESAGRI MSP statement (12.12.2025),official
+Rapeseed & Mustard,Rabi RMS 2026-27,6200,2026-04-01,DESAGRI MSP statement (12.12.2025),official
+Safflower,Rabi RMS 2021-22,5327,2021-04-01,DESAGRI MSP statement (12.12.2025),official
+Safflower,Rabi RMS 2022-23,5441,2022-04-01,DESAGRI MSP statement (12.12.2025),official
+Safflower,Rabi RMS 2023-24,5650,2023-04-01,DESAGRI MSP statement (12.12.2025),official
+Safflower,Rabi RMS 2024-25,5800,2024-04-01,DESAGRI MSP statement (12.12.2025),official
+Safflower,Rabi RMS 2025-26,5940,2025-04-01,DESAGRI MSP statement (12.12.2025),official
+Safflower,Rabi RMS 2026-27,6540,2026-04-01,DESAGRI MSP statement (12.12.2025),official
+Paddy (Common),Kharif KMS 2026-27,2441,2026-10-01,CCEA 13 May 2026; several news reports agree; confirm vs PIB or DESAGRI,news - verify
+Maize,Kharif KMS 2026-27,2410,2026-10-01,CCEA 13 May 2026; several news reports agree; confirm vs PIB or DESAGRI,news - verify
+Arhar (Tur),Kharif KMS 2026-27,8450,2026-10-01,CCEA 13 May 2026; several news reports agree; confirm vs PIB or DESAGRI,news - verify
+Wheat,Rabi RMS 2027-28,2610,2027-04-01,CCEA 30 Sep 2026; several news reports agree; confirm vs PIB or DESAGRI,news - verify
+Barley,Rabi RMS 2027-28,2286,2027-04-01,CCEA 30 Sep 2026; several news reports agree; confirm vs PIB or DESAGRI,news - verify
+Gram,Rabi RMS 2027-28,5958,2027-04-01,CCEA 30 Sep 2026; several news reports agree; confirm vs PIB or DESAGRI,news - verify
+Masur (Lentil),Rabi RMS 2027-28,7390,2027-04-01,CCEA 30 Sep 2026; several news reports agree; confirm vs PIB or DESAGRI,news - verify
+Rapeseed & Mustard,Rabi RMS 2027-28,6613,2027-04-01,CCEA 30 Sep 2026; several news reports agree; confirm vs PIB or DESAGRI,news - verify
+Safflower,Rabi RMS 2027-28,7215,2027-04-01,CCEA 30 Sep 2026; several news reports agree; confirm vs PIB or DESAGRI,news - verify

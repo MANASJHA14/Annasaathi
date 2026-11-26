@@ -1,0 +1,193 @@
+{% extends "base.html" %}
+
+{% block title %}Mandi Rates &amp; MSP - AnnaSaathi{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1>Mandi Rates &amp; MSP Advisory</h1>
+    <p>Daily market prices from regional mandis with official Minimum Support Price (MSP) benchmarks.</p>
+  </div>
+</div>
+
+<!-- MSP Advisory Card -->
+<div class="card" style="margin-bottom: 2rem;">
+  <div class="card-header" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.75rem;">
+    <h3 style="margin: 0; font-size: 1.25rem;">
+      Market Price vs Minimum Support Price (MSP) — {{ target_commodity }}
+    </h3>
+    <div>
+      {% if 'sell' in recommendation.lower() %}
+        <span class="badge role-farmer" style="font-size: 0.92rem; padding: 0.35rem 0.85rem; font-weight: 700;">
+          Advisory: {{ recommendation }}
+        </span>
+      {% else %}
+        <span class="badge role-buyer" style="font-size: 0.92rem; padding: 0.35rem 0.85rem; font-weight: 700;">
+          Advisory: {{ recommendation }}
+        </span>
+      {% endif %}
+    </div>
+  </div>
+  <div class="card-body">
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 1.5rem;">
+      <div>
+        <div style="color: var(--text-muted); font-size: 0.88rem; margin-bottom: 0.2rem;">Latest Mandi Modal Price:</div>
+        <div style="font-size: 1.6rem; font-weight: 800; color: var(--text);">₹{{ prices[0].price if prices else '2,400' }} <span style="font-size: 0.88rem; font-weight: 500; color: var(--text-muted);">/ quintal</span></div>
+      </div>
+      <div>
+        <div style="color: var(--text-muted); font-size: 0.88rem; margin-bottom: 0.2rem;">Government Support Price (MSP):</div>
+        <div style="font-size: 1.6rem; font-weight: 800; color: var(--primary);">₹{{ msp }} <span style="font-size: 0.88rem; font-weight: 500; color: var(--text-muted);">/ quintal</span></div>
+      </div>
+      <div>
+        <div style="color: var(--text-muted); font-size: 0.88rem; margin-bottom: 0.2rem;">Recommendation Summary:</div>
+        <div style="font-size: 0.98rem; font-weight: 600; color: var(--text); line-height: 1.45;">
+          {% if 'sell' in recommendation.lower() %}
+            Current mandi rate is above the government benchmark. Good time to sell.
+          {% else %}
+            Current rate is below or near MSP. Consider holding harvest lot if storage permits.
+          {% endif %}
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<h2 class="section-title">
+  Recent Mandi Modal Rates
+</h2>
+
+<!-- Search & Filter Card -->
+<div class="filter-card">
+  <form method="get" action="{{ url_for('prices') }}">
+    <div class="filter-grid">
+      <div class="filter-search-wrap">
+        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="11" cy="11" r="8"></circle>
+          <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+        </svg>
+        <input
+          type="text"
+          id="prices_search_input"
+          name="q"
+          placeholder="Type to search (e.g. 'wh', 'agra', 'hapur', 'wheat')..."
+          value="{{ query }}"
+          oninput="liveFilterPrices()"
+          autocomplete="off"
+          aria-label="Search mandi or market name"
+        />
+      </div>
+
+      <div class="filter-select-wrap">
+        <select id="prices_commodity_select" name="commodity" onchange="liveFilterPrices()" aria-label="Filter by commodity">
+          <option value="">All Commodities ({{ commodities|length }})</option>
+          {% for c in commodities %}
+            <option value="{{ c }}" {% if c == selected_commodity %}selected{% endif %}>{{ c }}</option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <div class="filter-actions-wrap">
+        <button type="submit" class="btn btn-primary">
+          Filter Rates
+        </button>
+
+        {% if query or selected_commodity %}
+          <a href="{{ url_for('prices') }}" class="btn btn-secondary">
+            Reset
+          </a>
+        {% endif %}
+      </div>
+    </div>
+  </form>
+</div>
+
+<div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.75rem; font-size: 0.9rem; color: var(--text-muted);">
+  <span id="prices_counter_text">Showing <strong>{{ prices|length }}</strong> recorded prices{% if query %} matching "<em>{{ query }}</em>"{% endif %}{% if selected_commodity %} for <strong>{{ selected_commodity }}</strong>{% endif %}</span>
+</div>
+
+{% if prices %}
+<div class="table-responsive">
+  <table class="price-table">
+    <thead>
+      <tr>
+        <th>Market / Mandi</th>
+        <th>Commodity</th>
+        <th>Recorded Date</th>
+        <th style="text-align: right;">Modal Price (₹/quintal)</th>
+      </tr>
+    </thead>
+    <tbody id="prices_table_body">
+    {% for p in prices %}
+      <tr class="price-row" data-market="{{ p.market|lower }}" data-commodity="{{ p.commodity|lower }}">
+        <td>
+          <span style="font-weight: 600;">{{ p.market }}</span>
+        </td>
+        <td>
+          <span class="badge badge-crop">
+            {{ p.commodity }}
+          </span>
+        </td>
+        <td>
+          <span style="color: var(--text-muted); font-size: 0.92rem;">{{ p.date }}</span>
+        </td>
+        <td style="text-align: right;">
+          <span class="badge badge-price">₹{{ p.price }} / qt</span>
+        </td>
+      </tr>
+    {% endfor %}
+      <tr id="prices_live_empty_row" style="display: none;">
+        <td colspan="4" style="text-align: center; padding: 2rem 1rem; color: var(--text-muted);">
+          No mandi prices matched your search. Try typing a different market or commodity.
+        </td>
+      </tr>
+    </tbody>
+  </table>
+</div>
+{% else %}
+<div class="card" style="text-align: center; padding: 2.5rem 1.5rem;">
+  <h3>No Price Data Available</h3>
+  <p style="max-width: 450px; margin: 0.5rem auto 1.5rem;">Price records are updated regularly when mandi transactions occur.</p>
+</div>
+{% endif %}
+
+<script>
+  function liveFilterPrices() {
+    var searchInput = document.getElementById('prices_search_input');
+    var commSelect = document.getElementById('prices_commodity_select');
+    var q = (searchInput ? searchInput.value : '').trim().toLowerCase();
+    var comm = (commSelect ? commSelect.value : '').trim().toLowerCase();
+
+    var rows = document.querySelectorAll('#prices_table_body tr.price-row');
+    var visibleCount = 0;
+
+    rows.forEach(function(row) {
+      var market = row.getAttribute('data-market') || '';
+      var commodity = row.getAttribute('data-commodity') || '';
+      var combined = market + ' ' + commodity;
+
+      var matchesQuery = !q || combined.indexOf(q) !== -1;
+      var matchesComm = !comm || commodity === comm;
+
+      if (matchesQuery && matchesComm) {
+        row.style.display = '';
+        visibleCount++;
+      } else {
+        row.style.display = 'none';
+      }
+    });
+
+    var counter = document.getElementById('prices_counter_text');
+    if (counter) {
+      counter.innerHTML = 'Showing <strong>' + visibleCount + '</strong> recorded prices' + 
+        (q ? ' matching "<em>' + q + '</em>"' : '') + 
+        (comm ? ' for <strong>' + comm + '</strong>' : '');
+    }
+
+    var emptyRow = document.getElementById('prices_live_empty_row');
+    if (emptyRow) {
+      emptyRow.style.display = (visibleCount === 0) ? '' : 'none';
+    }
+  }
+</script>
+
+{% endblock %}

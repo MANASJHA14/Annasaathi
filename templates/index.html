@@ -1,0 +1,162 @@
+{% extends "base.html" %}
+
+{% block title %}AnnaSaathi – {{ t('tagline') }}{% endblock %}
+
+{% block content %}
+<!-- Hero Banner -->
+<section class="hero-banner">
+  <div class="hero-content">
+    <h1 class="hero-title">AnnaSaathi</h1>
+    <div class="hero-tagline">{{ t("tagline") }}</div>
+
+    <p class="hero-description">
+      Direct agricultural trade portal connecting farmers and buyers without middleman commission. Track daily mandi rates, compare MSP benchmarks, browse open produce lots, and find verified local input dealers.
+    </p>
+
+    <div class="hero-actions">
+      <a href="{{ url_for('listings') }}" class="btn btn-secondary">
+        Browse Crop Listings
+      </a>
+      <a href="{{ url_for('prices') }}" class="btn btn-secondary">
+        Mandi Rates &amp; MSP
+      </a>
+      <a href="{{ url_for('report_input') }}" class="btn btn-secondary">
+        Report Defective Input
+      </a>
+      <a href="{{ url_for('dealers') }}" class="btn btn-secondary">
+        Input Dealers Directory
+      </a>
+    </div>
+  </div>
+</section>
+
+<!-- Summary Statistics -->
+<div class="value-ribbon">
+  <div class="ribbon-item">
+    <div class="ribbon-title">6,280+ Mandi Price Records</div>
+    <div class="ribbon-subtitle">Daily modal prices across regional agricultural mandis</div>
+  </div>
+  <div class="ribbon-item">
+    <div class="ribbon-title">40+ Verified Input Dealers</div>
+    <div class="ribbon-subtitle">Directory of seed, fertilizer, and pesticide retailers</div>
+  </div>
+  <div class="ribbon-item">
+    <div class="ribbon-title">Direct Farmer Negotiations</div>
+    <div class="ribbon-subtitle">Bilateral price proposal and acceptance flow</div>
+  </div>
+  <div class="ribbon-item">
+    <div class="ribbon-title">AgriTrust Reputation</div>
+    <div class="ribbon-subtitle">Reliability score calculated from verified trade history</div>
+  </div>
+</div>
+
+<!-- Main Services Grid -->
+<h2 class="section-title">
+  Platform Services
+</h2>
+
+<div class="feature-grid">
+  <!-- Card 1: Mandi Prices -->
+  <a href="{{ url_for('prices') }}" class="feature-card">
+    <h3>Mandi Rates &amp; MSP Advisory</h3>
+    <p>View daily modal prices across regional mandis with MSP comparison and sell/hold advisories.</p>
+    <div class="feature-card-footer">
+      <span>Check market rates &rarr;</span>
+    </div>
+  </a>
+
+  <!-- Card 2: Farmer Listings -->
+  <a href="{{ url_for('listings') }}" class="feature-card">
+    <h3>Crop Marketplace</h3>
+    <p>Browse fresh crop offerings posted directly by farmers with quantity and asking price.</p>
+    <div class="feature-card-footer">
+      <span>Explore listings &rarr;</span>
+    </div>
+  </a>
+
+  <!-- Card 3: Post Produce -->
+  <a href="{% if session.get('uid') %}{{ url_for('post_listing') }}{% else %}{{ url_for('login') }}{% endif %}" class="feature-card">
+    <h3>Post Harvest Lot</h3>
+    <p>Farmers can post harvested produce lots with asking price to connect with verified buyers.</p>
+    <div class="feature-card-footer">
+      <span>Post crop listing &rarr;</span>
+    </div>
+  </a>
+
+  <!-- Card 4: Dealers Directory -->
+  <a href="{{ url_for('dealers') }}" class="feature-card">
+    <h3>Input Dealers Directory</h3>
+    <p>Find verified seed, fertilizer, and agrochemical dealers across districts with direct store contacts.</p>
+    <div class="feature-card-footer">
+      <span>Find local dealers &rarr;</span>
+    </div>
+  </a>
+
+  <!-- Card 5: Report Bad Input -->
+  <a href="{{ url_for('report_input') }}" class="feature-card">
+    <h3>Report Defective Input</h3>
+    <p>File quality notices for defective seeds or spurious chemicals with a 48-hour resolution window.</p>
+    <div class="feature-card-footer">
+      <span>File quality notice &rarr;</span>
+    </div>
+  </a>
+
+  <!-- Card 6: Trust Score -->
+  <a href="{% if session.get('uid') %}{{ url_for('trust_view', user_id=session['uid']) }}{% else %}{{ url_for('login') }}{% endif %}" class="feature-card">
+    <h3>AgriTrust Score</h3>
+    <p>View counterparty reliability scores based on completed deals and responsiveness.</p>
+    <div class="feature-card-footer">
+      <span>{% if session.get('uid') %}View your score{% else %}Login to view score{% endif %} &rarr;</span>
+    </div>
+  </a>
+</div>
+
+<!-- Test Accounts Box -->
+<div class="demo-accounts-box">
+  <div class="demo-header">
+    <h3>Demo Test Accounts</h3>
+    <p style="font-size: 0.92rem; color: var(--text-muted); margin: 0;">Use these test credentials to evaluate farmer, buyer, and admin functionality:</p>
+  </div>
+
+  <div class="demo-grid">
+    <!-- Farmer Card -->
+    <div class="demo-card">
+      <div class="demo-role-badge" style="color: var(--text);">Farmer (किसान)</div>
+      <div class="demo-field">
+        <span>Phone:</span>
+        <code class="demo-code">9876543210</code>
+      </div>
+      <div class="demo-field">
+        <span>Password:</span>
+        <code class="demo-code">farmer123</code>
+      </div>
+    </div>
+
+    <!-- Buyer Card -->
+    <div class="demo-card">
+      <div class="demo-role-badge" style="color: var(--text);">Buyer (व्यापारी)</div>
+      <div class="demo-field">
+        <span>Phone:</span>
+        <code class="demo-code">9876543211</code>
+      </div>
+      <div class="demo-field">
+        <span>Password:</span>
+        <code class="demo-code">buyer123</code>
+      </div>
+    </div>
+
+    <!-- Admin Card -->
+    <div class="demo-card">
+      <div class="demo-role-badge" style="color: var(--text);">Admin (प्रबंधक)</div>
+      <div class="demo-field">
+        <span>Phone:</span>
+        <code class="demo-code">9999999999</code>
+      </div>
+      <div class="demo-field">
+        <span>Password:</span>
+        <code class="demo-code">admin123</code>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

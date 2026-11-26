@@ -1,0 +1,165 @@
+{% extends "base.html" %}
+
+{% block title %}{{ t("dealers") }} - AnnaSaathi{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1>Input Dealers Directory</h1>
+    <p>Directory of verified fertilizer, seed, and agrochemical input retailers across regional districts.</p>
+  </div>
+  <div>
+    <a href="{{ url_for('report_input') }}" class="btn btn-secondary">
+      Report Defective Input
+    </a>
+  </div>
+</div>
+
+<!-- Search & Filter Card -->
+<div class="filter-card">
+  <form method="get" action="{{ url_for('dealers') }}">
+    <div class="filter-grid">
+      <div class="filter-search-wrap">
+        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="11" cy="11" r="8"></circle>
+          <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+        </svg>
+        <input
+          type="text"
+          id="dealers_search_input"
+          name="q"
+          placeholder="Type to search (e.g. 'si', 'sharma', 'kisan', address)..."
+          value="{{ query }}"
+          oninput="liveFilterDealers()"
+          autocomplete="off"
+          aria-label="Search by name, district or address"
+        />
+      </div>
+
+      <div class="filter-select-wrap">
+        <select id="dealers_district_select" name="district" onchange="liveFilterDealers()" aria-label="Filter by district">
+          <option value="">All Districts ({{ districts|length }})</option>
+          {% for d in districts %}
+            <option value="{{ d }}" {% if d == selected_district %}selected{% endif %}>{{ d }}</option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <div class="filter-actions-wrap">
+        <button type="submit" class="btn btn-primary">
+          Search
+        </button>
+
+        {% if query or selected_district %}
+          <a href="{{ url_for('dealers') }}" class="btn btn-secondary">
+            Reset
+          </a>
+        {% endif %}
+      </div>
+    </div>
+  </form>
+</div>
+
+<div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.75rem; font-size: 0.9rem; color: var(--text-muted);">
+  <span id="dealers_counter_text">Showing <strong>{{ dealers|length }}</strong> agro-dealers{% if query %} matching "<em>{{ query }}</em>"{% endif %}{% if selected_district %} in <strong>{{ selected_district }}</strong>{% endif %}</span>
+</div>
+
+{% if dealers %}
+<div class="table-responsive">
+  <table class="dealer-table">
+    <thead>
+      <tr>
+        <th>Store / Dealer Name</th>
+        <th>District</th>
+        <th>Address</th>
+        <th style="text-align: right; white-space: nowrap;">Contact &amp; Actions</th>
+      </tr>
+    </thead>
+    <tbody id="dealers_table_body">
+    {% for dealer in dealers %}
+      <tr class="dealer-row" data-name="{{ dealer.name|lower }}" data-district="{{ dealer.district|lower }}" data-address="{{ dealer.address|lower }}">
+        <td>
+          <span style="font-weight: 600; font-size: 1rem;">{{ dealer.name }}</span>
+        </td>
+        <td>
+          <span class="badge badge-district">
+            {{ dealer.district }}
+          </span>
+        </td>
+        <td>
+          <span style="color: var(--text-muted); font-size: 0.95rem;">
+            {{ dealer.address }}
+          </span>
+        </td>
+        <td style="text-align: right; white-space: nowrap;">
+          <div class="contact-actions-wrap">
+            <a href="tel:{{ dealer.phone }}" class="phone-shield-badge" title="Contact Store">
+              <span>+91 {{ dealer.phone[:5] }} &bull;&bull;&bull;&bull;&bull;</span>
+            </a>
+            <a href="{{ url_for('report_input', dealer_id=dealer.id) }}" class="btn btn-sm btn-secondary" style="height: 30px; line-height: 28px; padding: 0 0.65rem; font-size: 0.8rem;" title="Report quality issue for this dealer">
+              Report Defect
+            </a>
+          </div>
+        </td>
+      </tr>
+    {% endfor %}
+      <tr id="dealers_live_empty_row" style="display: none;">
+        <td colspan="4" style="text-align: center; padding: 2rem 1rem; color: var(--text-muted);">
+          No dealers matched your search. Try typing a different store or district.
+        </td>
+      </tr>
+    </tbody>
+  </table>
+</div>
+{% else %}
+<div class="card" style="text-align: center; padding: 2.5rem 1.5rem;">
+  <h3>No Dealers Matched Your Search</h3>
+  <p style="max-width: 450px; margin: 0.5rem auto 1.5rem;">We couldn't find any dealers matching your search in the selected district.</p>
+  <div>
+    <a href="{{ url_for('dealers') }}" class="btn btn-primary">Clear Filters &amp; View All</a>
+  </div>
+</div>
+{% endif %}
+
+<script>
+  function liveFilterDealers() {
+    var searchInput = document.getElementById('dealers_search_input');
+    var districtSelect = document.getElementById('dealers_district_select');
+    var q = (searchInput ? searchInput.value : '').trim().toLowerCase();
+    var dist = (districtSelect ? districtSelect.value : '').trim().toLowerCase();
+
+    var rows = document.querySelectorAll('#dealers_table_body tr.dealer-row');
+    var visibleCount = 0;
+
+    rows.forEach(function(row) {
+      var name = row.getAttribute('data-name') || '';
+      var district = row.getAttribute('data-district') || '';
+      var address = row.getAttribute('data-address') || '';
+      var combined = name + ' ' + district + ' ' + address;
+
+      var matchesQuery = !q || combined.indexOf(q) !== -1;
+      var matchesDistrict = !dist || district === dist;
+
+      if (matchesQuery && matchesDistrict) {
+        row.style.display = '';
+        visibleCount++;
+      } else {
+        row.style.display = 'none';
+      }
+    });
+
+    var counter = document.getElementById('dealers_counter_text');
+    if (counter) {
+      counter.innerHTML = 'Showing <strong>' + visibleCount + '</strong> agro-dealers' + 
+        (q ? ' matching "<em>' + q + '</em>"' : '') + 
+        (dist ? ' in <strong>' + dist + '</strong>' : '');
+    }
+
+    var emptyRow = document.getElementById('dealers_live_empty_row');
+    if (emptyRow) {
+      emptyRow.style.display = (visibleCount === 0) ? '' : 'none';
+    }
+  }
+</script>
+
+{% endblock %}

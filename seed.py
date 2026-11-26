@@ -1,0 +1,203 @@
+"""
+seed.py - Database setup and initial dataset loader for AnnaSaathi.
+Run:
+    python seed.py
+Populates tables from CSVs in data/, registers default test users (farmer, buyer, admin),
+and loads the worked-example deal history (yields score 62.9 for Farmer 1).
+"""
+import csv
+import os
+import sqlite3
+from datetime import datetime, timezone
+from werkzeug.security import generate_password_hash
+
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+DB_PATH = os.path.join(BASE_DIR, "annasaathi.db")
+DATA_DIR = os.path.join(BASE_DIR, "data")
+
+
+def get_db():
+    conn = sqlite3.connect(DB_PATH)
+    conn.row_factory = sqlite3.Row
+    conn.execute("PRAGMA foreign_keys = ON")
+    return conn
+
+
+def init_schema(conn):
+    schema_file = os.path.join(BASE_DIR, "schema.sql")
+    with open(schema_file, encoding="utf-8") as f:
+        conn.executescript(f.read())
+    print("[*] Schema created successfully.")
+
+
+def load_csv(conn, filename, table_name, columns):
+    path = os.path.join(DATA_DIR, filename)
+    if not os.path.exists(path):
+        print(f"[!] Warning: {filename} not found, skipping.")
+        return 0
+
+    with open(path, encoding="utf-8") as f:
+        reader = csv.DictReader(f)
+        rows = []
+        for r in reader:
+            rows.append(tuple(r.get(c) for c in columns))
+
+    if rows:
+        placeholders = ",".join(["?"] * len(columns))
+        cols_str = ",".join(columns)
+        conn.executemany(f"INSERT OR REPLACE INTO {table_name} ({cols_str}) VALUES ({placeholders})", rows)
+        conn.commit()
+    print(f"[*] Loaded {len(rows)} records into {table_name} from {filename}.")
+    return len(rows)
+
+
+def seed_demo_accounts(conn):
+    now_utc = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S")
+
+    # default password hashes (farmer123, buyer123, admin123)
+    p_farmer = generate_password_hash("farmer123")
+    p_buyer = generate_password_hash("buyer123")
+    p_admin = generate_password_hash("admin123")
+
+    users = [
+        # (id, role, name, phone, password_hash, fpo_name, consent_at, created_at)
+        (1, "farmer", "Ramesh Kumar (Farmer)", "9876543210", p_farmer, "Ghaziabad FPO", now_utc, now_utc),
+        (101, "buyer", "Suresh Traders (Buyer)", "9876543211", p_buyer, None, now_utc, now_utc),
+        (102, "buyer", "Kisan Mandi Traders", "9876543212", p_buyer, None, now_utc, now_utc),
+        (103, "buyer", "Agro Corp Ltd", "9876543213", p_buyer, None, now_utc, now_utc),
+        (999, "admin", "System Administrator", "9999999999", p_admin, None, now_utc, now_utc),
+        # counterparties for buyer network diversity (worked example from trust_score._self_test)
+        (201, "farmer", "Satish Chandra", "9876543221", p_farmer, None, now_utc, now_utc),
+        (202, "farmer", "Brijesh Singh", "9876543222", p_farmer, None, now_utc, now_utc),
+        (203, "farmer", "Harish Pal", "9876543223", p_farmer, None, now_utc, now_utc),
+        (204, "farmer", "Kuldeep Tyagi", "9876543224", p_farmer, None, now_utc, now_utc),
+        (205, "farmer", "Dharamvir Yadav", "9876543225", p_farmer, None, now_utc, now_utc),
+        (206, "farmer", "Virendra Sharma", "9876543226", p_farmer, None, now_utc, now_utc),
+        (207, "farmer", "Ashok Tomar", "9876543227", p_farmer, None, now_utc, now_utc),
+    ]
+
+    conn.executemany(
+        """INSERT OR REPLACE INTO users (id, role, name, phone, password_hash, fpo_name, consent_at, created_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
+        users
+    )
+    conn.commit()
+    print("[*] Seeded demo users (Admin, Ramesh Kumar, Suresh Traders).")
+
+
+def seed_demo_deals_and_listings(conn):
+    now_utc = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S")
+    p_buyer = generate_password_hash("buyer123")
+
+    # Produce listings (separate listings for each deal to respect UNIQUE(listing_id, buyer_id))
+    listings = [
+        (1, 1, 'Wheat', 25.0, 2400, '2026-11-30', 'open'),
+        (2, 1, 'Wheat', 10.0, 2400, '2026-10-15', 'closed'),
+        (3, 1, 'Wheat', 8.0, 2400, '2026-10-18', 'closed'),
+        (4, 1, 'Wheat', 12.0, 2400, '2026-10-20', 'expired'),
+        (5, 201, 'Paddy (Common)', 15.0, 2250, '2026-10-15', 'closed'),
+        (6, 202, 'Paddy (Common)', 20.0, 2250, '2026-10-15', 'closed'),
+        (7, 203, 'Paddy (Common)', 18.0, 2250, '2026-10-15', 'closed'),
+        (8, 204, 'Paddy (Common)', 22.0, 2250, '2026-10-15', 'closed'),
+        (9, 205, 'Potato', 30.0, 1400, '2026-10-15', 'closed'),
+        (10, 201, 'Mustard', 15.0, 5200, '2026-11-25', 'open'),
+        (11, 206, 'Wheat', 10.0, 2400, '2026-10-15', 'closed'),
+        (12, 207, 'Wheat', 10.0, 2400, '2026-10-15', 'closed'),
+    ]
+    conn.executemany(
+        """INSERT OR REPLACE INTO listings (id, farmer_id, crop, quantity_quintal, asking_price_per_quintal, expiry_date, status)
+           VALUES (?, ?, ?, ?, ?, ?, ?)""",
+        listings
+    )
+
+    # Worked example deals from trust_score._self_test:
+    # Farmer 1 has deals with B1 (20k, 5k), B2 (8k), B3 (12k Expired, blamed on farmer)
+    # B1 has 4 other partners (weight 1.0); B2 has 1 other partner (weight 0.33); B3 has 2 other partners (weight 0.67)
+    deals_data = [
+        # (id, listing_id, farmer_id, buyer_id, status, proposed_value, agreed_value, contacted_at, confirmed_at, blame)
+        (1, 1, 1, 101, "Confirmed", 20000, 20000, "2026-10-01T10:00:00", "2026-10-02T10:00:00", None),
+        (2, 2, 1, 102, "Confirmed", 8000, 8000, "2026-10-03T10:00:00", "2026-10-04T10:00:00", None),
+        (3, 3, 1, 101, "Confirmed", 5000, 5000, "2026-10-05T10:00:00", "2026-10-06T10:00:00", None),
+        (4, 4, 1, 103, "Expired", 12000, None, "2026-10-07T10:00:00", None, "farmer"),
+        # B1 other partners (farmers 201..204)
+        (5, 5, 201, 101, "Confirmed", 5000, 5000, "2026-10-01T10:00:00", "2026-10-02T10:00:00", None),
+        (6, 6, 202, 101, "Confirmed", 5000, 5000, "2026-10-01T10:00:00", "2026-10-02T10:00:00", None),
+        (7, 7, 203, 101, "Confirmed", 5000, 5000, "2026-10-01T10:00:00", "2026-10-02T10:00:00", None),
+        (8, 8, 204, 101, "Confirmed", 5000, 5000, "2026-10-01T10:00:00", "2026-10-02T10:00:00", None),
+        # B2 other partner (farmer 205)
+        (9, 9, 205, 102, "Confirmed", 5000, 5000, "2026-10-01T10:00:00", "2026-10-02T10:00:00", None),
+        # B3 other partners (farmers 206..207)
+        (10, 11, 206, 103, "Confirmed", 5000, 5000, "2026-10-01T10:00:00", "2026-10-02T10:00:00", None),
+        (11, 12, 207, 103, "Confirmed", 5000, 5000, "2026-10-01T10:00:00", "2026-10-02T10:00:00", None),
+    ]
+
+    conn.executemany(
+        """INSERT OR REPLACE INTO deals (id, listing_id, farmer_id, buyer_id, status, proposed_value, agreed_value, contacted_at, confirmed_at, blame)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+        deals_data
+    )
+
+    # Responsiveness for Farmer 1: 10 contact requests from buyers 101..110
+    # 8 answered within 24h, 2 delayed -> R = 0.8
+    # Score = 70 * C (0.5556) + 30 * R (0.8) = 62.9
+    for b in range(104, 111):
+        conn.execute(
+            """INSERT OR REPLACE INTO users (id, role, name, phone, password_hash, consent_at, created_at)
+               VALUES (?, 'buyer', ?, ?, ?, ?, ?)""",
+            (b, f"Trader {b}", f"9876543{b:03d}", p_buyer, now_utc, now_utc)
+        )
+
+    contact_reqs = []
+    for b in range(101, 109):
+        contact_reqs.append((b, 1, b, '2026-10-01T10:00:00', '2026-10-01T15:00:00'))
+    for b in range(109, 111):
+        contact_reqs.append((b, 1, b, '2026-10-01T10:00:00', '2026-10-03T10:00:00'))
+
+    conn.executemany(
+        """INSERT OR REPLACE INTO contact_requests (id, listing_id, buyer_id, created_at, responded_at)
+           VALUES (?, ?, ?, ?, ?)""",
+        contact_reqs
+    )
+
+    # Sample bad input notice ready for demo (open status with 48h timer)
+    conn.execute(
+        """INSERT OR REPLACE INTO quality_notices
+           (id, farmer_id, dealer_id, dealer_name_free, manufacturer, product, invoice_no, batch_no, evidence_path, evidence_sha256, token, token_expires_at, created_at, status)
+           VALUES
+           (1, 1, 1, NULL, 'Bharat Crop Care Ltd', 'Chlorpyrifos 20% EC', 'INV-2026-8812', 'B-9042', 'uploads/sample_evidence.jpg', '4a5e1e53b6a9e3d74c8f2b1a0e9c8d7e6f5a4b3c2d1e0f', 'demo-token-sharma-agro-123', '2026-11-01T10:00:00', '2026-10-19T10:00:00', 'open')"""
+    )
+
+    conn.commit()
+    print("[*] Seeded worked-example deal history (yields 62.9) and sample quality notice.")
+
+
+def main():
+    conn = get_db()
+    init_schema(conn)
+
+    # load external dataset CSVs
+    load_csv(conn, "dealers.csv", "dealers", ["id", "name", "district", "address", "phone", "source", "last_updated"])
+    load_csv(conn, "msp.csv", "msp", ["commodity", "season", "msp", "effective_from", "source", "status"])
+    load_csv(conn, "shelf_life.csv", "shelf_life", ["commodity", "shelf_life_days", "source"])
+    load_csv(conn, "mandi_prices.csv", "mandi_prices", ["market", "commodity", "date", "modal_price"])
+
+    # seed accounts and deal traces
+    seed_demo_accounts(conn)
+    seed_demo_deals_and_listings(conn)
+
+    # verify score calculation on seeded db
+    import logic as lg
+    import trust_score as ts
+    deals = lg.deals_for_score(conn)
+    idx = ts.build_index(deals)
+    ans, rec = lg.responsiveness(conn, 1)
+    score_res = ts.compute_trust_score(1, idx, answered_24h=ans, received=rec)
+    score_val = round(score_res['score'], 1) if score_res['score'] is not None else None
+    print(f"[*] Verification: Farmer 1 AgriTrust Score = {score_val} (Label: {score_res['label']}, Vouchers: {score_res['backed_by']})")
+
+    conn.close()
+    print("[+] Database seeding complete. Ready for development.")
+
+
+if __name__ == "__main__":
+    main()

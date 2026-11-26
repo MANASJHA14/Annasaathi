@@ -1,0 +1,208 @@
+{% extends "base.html" %}
+
+{% block title %}Report Bad Input - AnnaSaathi{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1>Report Defective Agricultural Input</h1>
+    <p>File an evidence-backed quality notice for defective seeds, fertilizers, or spurious agrochemicals.</p>
+  </div>
+</div>
+
+<div style="max-width: 680px; margin: 0 auto 3rem;">
+  <div class="card">
+    <div class="card-header">
+      <h2 class="card-title">Quality Grievance Notice Form</h2>
+      <p style="margin: 0.25rem 0 0; font-size: 0.95rem; color: var(--text-muted);">
+        All reports generate a printable memorandum for the District Agricultural Officer (DAO).
+      </p>
+    </div>
+
+    <form method="POST" action="{{ url_for('report_input') }}">
+      <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+
+      <!-- Interactive Searchable Dealer Selector -->
+      <div class="form-group" style="position: relative;">
+        <label for="dealer_search_box">Select Input Dealer (from verified directory): *</label>
+        <div style="position: relative;">
+          <input
+            type="text"
+            id="dealer_search_box"
+            placeholder="Type any letter to search store or district (e.g. 'si', 'sharma', 'modi')..."
+            autocomplete="off"
+            onfocus="openDealerMenu()"
+            oninput="liveSearchDealers(this.value)"
+            required
+            style="padding-right: 2.2rem;"
+          />
+          <button
+            type="button"
+            id="clear_dealer_btn"
+            onclick="clearDealerSelection()"
+            style="position: absolute; right: 8px; top: 50%; transform: translateY(-50%); background: none; border: none; color: var(--text-muted); cursor: pointer; display: none; font-size: 1.2rem; padding: 2px 6px;"
+            title="Clear and pick another dealer"
+          >&times;</button>
+        </div>
+        <input type="hidden" name="dealer_id" id="dealer_id_input" value="{{ preselected_dealer_id or '' }}">
+        <small class="form-text" id="dealer_search_hint">Type even a single letter to view matching verified stores.</small>
+
+        <!-- Dropdown Popup -->
+        <div id="dealer_dropdown_panel" class="search-results-dropdown" style="display: none;">
+          <div id="dealer_dropdown_list" class="search-results-list"></div>
+          <div class="search-results-footer" onclick="chooseUnlistedDealer()">
+            <span>+ Unlisted Dealer / Other Store (Not in Directory)</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="form-group" id="unlisted-dealer-group" style="display: none;">
+        <label for="dealer_name_free">Unlisted Dealer / Store Name &amp; Locality: *</label>
+        <input type="text" id="dealer_name_free" name="dealer_name_free" placeholder="e.g. Kisan Seva Kendra, Village Chowk">
+        <small class="form-text">Will be recorded as self-declared unverified merchant.</small>
+      </div>
+
+      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
+        <div class="form-group">
+          <label for="manufacturer">Manufacturer / Brand Name: *</label>
+          <input type="text" id="manufacturer" name="manufacturer" placeholder="e.g. IFFCO / Bayer / National Seeds" required>
+        </div>
+
+        <div class="form-group">
+          <label for="product">Product Name &amp; Formulation: *</label>
+          <input type="text" id="product" name="product" placeholder="e.g. Chlorpyrifos 20% EC" required>
+        </div>
+      </div>
+
+      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
+        <div class="form-group">
+          <label for="invoice_no">Cash Memo / Invoice No: *</label>
+          <input type="text" id="invoice_no" name="invoice_no" placeholder="e.g. INV-2026-8812" required>
+        </div>
+
+        <div class="form-group">
+          <label for="batch_no">Packaging Batch Number: *</label>
+          <input type="text" id="batch_no" name="batch_no" placeholder="e.g. B-9042" required>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label for="complaint">Defect Description &amp; Crop Impact: *</label>
+        <textarea id="complaint" name="complaint" rows="3" placeholder="Describe germination failure, crop burning, or physical sedimentation observed after application..." required></textarea>
+      </div>
+
+      <div class="form-group" style="background: var(--bg-muted); padding: 1.15rem; border-radius: var(--radius); border: 1px solid var(--border);">
+        <strong style="display: block; margin-bottom: 0.35rem; color: var(--text);">Evidence &amp; 48-Hour Protocol:</strong>
+        <p style="font-size: 0.92rem; color: var(--text-muted); margin-bottom: 0;">
+          A digital memorandum is timestamped with a tamper-evident SHA-256 hash. The dealer is sent an expiring 48-hour response link. If unresolved, an official printable notice is generated for regulatory inspection.
+        </p>
+      </div>
+
+      <div style="margin-top: 1.5rem;">
+        <button type="submit" class="btn btn-primary btn-block" style="padding: 0.8rem;">
+          Generate Official Quality Notice
+        </button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script>
+  const dealersData = [
+    {% for d in dealers %}
+    { id: {{ d.id }}, name: {{ d.name|tojson }}, district: {{ d.district|tojson }} },
+    {% endfor %}
+  ];
+
+  const searchBox = document.getElementById('dealer_search_box');
+  const hiddenInput = document.getElementById('dealer_id_input');
+  const dropdownPanel = document.getElementById('dealer_dropdown_panel');
+  const dropdownList = document.getElementById('dealer_dropdown_list');
+  const clearBtn = document.getElementById('clear_dealer_btn');
+  const hintText = document.getElementById('dealer_search_hint');
+  const unlistedGroup = document.getElementById('unlisted-dealer-group');
+  const unlistedInput = document.getElementById('dealer_name_free');
+
+  function openDealerMenu() {
+    liveSearchDealers(searchBox.value);
+    dropdownPanel.style.display = 'block';
+  }
+
+  function liveSearchDealers(q) {
+    q = (q || '').trim().toLowerCase();
+    dropdownPanel.style.display = 'block';
+    clearBtn.style.display = searchBox.value ? 'block' : 'none';
+
+    let matches = dealersData.filter(d => {
+      if (!q) return true;
+      return d.name.toLowerCase().indexOf(q) !== -1 || d.district.toLowerCase().indexOf(q) !== -1;
+    });
+
+    if (matches.length === 0) {
+      dropdownList.innerHTML = '<div style="padding: 0.75rem 1rem; color: var(--text-muted); font-size: 0.9rem;">No verified stores match "' + q + '". You can choose Unlisted Dealer below.</div>';
+      hintText.textContent = '0 stores matched "' + q + '".';
+      return;
+    }
+
+    hintText.textContent = 'Showing ' + matches.length + ' matching verified store' + (matches.length > 1 ? 's' : '') + '.';
+    let html = '';
+    matches.slice(0, 15).forEach(d => {
+      html += '<div class="search-result-item" onclick="selectVerifiedDealer(' + d.id + ', ' + JSON.stringify(d.name) + ', ' + JSON.stringify(d.district) + ')">';
+      html += '  <div><strong style="color: var(--text);">' + d.name + '</strong><div style="font-size: 0.82rem; color: var(--text-muted);">' + d.district + ' District</div></div>';
+      html += '  <span class="badge badge-district">' + d.district + '</span>';
+      html += '</div>';
+    });
+    dropdownList.innerHTML = html;
+  }
+
+  function selectVerifiedDealer(id, name, district) {
+    searchBox.value = name + ' (' + district + ')';
+    hiddenInput.value = id;
+    dropdownPanel.style.display = 'none';
+    clearBtn.style.display = 'block';
+    hintText.textContent = 'Verified dealer selected: ' + name;
+    unlistedGroup.style.display = 'none';
+    unlistedInput.required = false;
+  }
+
+  function chooseUnlistedDealer() {
+    searchBox.value = 'Unlisted Dealer / Other Store';
+    hiddenInput.value = 'other';
+    dropdownPanel.style.display = 'none';
+    clearBtn.style.display = 'block';
+    hintText.textContent = 'Custom unlisted store selected.';
+    unlistedGroup.style.display = 'block';
+    unlistedInput.required = true;
+    unlistedInput.focus();
+  }
+
+  function clearDealerSelection() {
+    searchBox.value = '';
+    hiddenInput.value = '';
+    clearBtn.style.display = 'none';
+    unlistedGroup.style.display = 'none';
+    unlistedInput.required = false;
+    hintText.textContent = 'Type even a single letter to view matching verified stores.';
+    liveSearchDealers('');
+    searchBox.focus();
+  }
+
+  // Close dropdown when clicking outside
+  document.addEventListener('click', function(e) {
+    if (!e.target.closest('#dealer_dropdown_panel') && e.target !== searchBox && e.target !== clearBtn) {
+      dropdownPanel.style.display = 'none';
+    }
+  });
+
+  // Preselection initialization
+  document.addEventListener('DOMContentLoaded', function() {
+    const preId = hiddenInput.value;
+    if (preId && preId !== 'other') {
+      const match = dealersData.find(d => d.id == preId);
+      if (match) {
+        selectVerifiedDealer(match.id, match.name, match.district);
+      }
+    }
+  });
+</script>
+{% endblock %}

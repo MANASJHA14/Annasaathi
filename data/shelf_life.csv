@@ -1,0 +1,6 @@
+commodity,shelf_life_days,source
+Wheat,365,ASSUMPTION - dry grain at safe moisture; replace with a cited storage guideline (e.g. ICAR / NHB / FCI) before reporting
+Paddy (Common),180,ASSUMPTION - spelling must match msp.csv and the price file; verify against a cited source
+Potato,90,ASSUMPTION - ambient storage; cold storage is much longer; verify
+Onion,60,ASSUMPTION - verify
+Tomato,5,ASSUMPTION - verify

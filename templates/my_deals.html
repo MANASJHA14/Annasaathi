@@ -1,0 +1,116 @@
+{% extends "base.html" %}
+
+{% block title %}My Deals - AnnaSaathi{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1>My Deals</h1>
+    <p>Track your bilateral produce transactions and negotiate agreed prices.</p>
+  </div>
+  <div>
+    <a href="{{ url_for('listings') }}" class="btn btn-secondary">
+      Browse Crop Listings
+    </a>
+  </div>
+</div>
+
+{% if deals %}
+<div class="table-responsive">
+  <table class="my-deals-table">
+    <thead>
+      <tr>
+        <th style="width: 70px;">ID</th>
+        <th>Status</th>
+        <th>Farmer</th>
+        <th>Buyer</th>
+        <th>Proposed Value</th>
+        <th>Agreed Value</th>
+        <th style="text-align: right;">Action</th>
+      </tr>
+    </thead>
+    <tbody>
+    {% for d in deals %}
+      <tr>
+        <td>
+          <span style="font-weight: 700; color: var(--text-muted);">#{{ d.id }}</span>
+        </td>
+        <td>
+          {% if d.status|lower == 'confirmed' %}
+            <span class="badge role-farmer" style="font-weight: 700;">
+              Confirmed
+            </span>
+          {% elif d.status|lower == 'proposed' %}
+            <span class="badge role-buyer" style="font-weight: 700;">
+              Proposed
+            </span>
+          {% elif d.status|lower == 'expired' %}
+            <span class="badge" style="background: rgba(239, 68, 68, 0.15); color: var(--danger); border: 1px solid var(--danger);">
+              Expired
+            </span>
+          {% else %}
+            <span class="badge badge-district">{{ d.status|title }}</span>
+          {% endif %}
+        </td>
+        <td>
+          <span style="font-weight: 600;">{{ d.farmer }}</span>
+        </td>
+        <td>
+          <span style="font-weight: 600;">{{ d.buyer }}</span>
+        </td>
+        <td>
+          <span style="font-size: 1rem; font-weight: 600;">
+            {{ "₹" ~ d.proposed if d.proposed else "-" }}
+          </span>
+        </td>
+        <td>
+          <span class="badge badge-price">
+            {{ "₹" ~ d.agreed if d.agreed else "-" }}
+          </span>
+        </td>
+        <td style="text-align: right;">
+          {% if d.status|lower == 'confirmed' %}
+            <span style="color: var(--primary); font-weight: 700; font-size: 0.9rem;">
+              Deal Confirmed
+            </span>
+          {% elif d.status|lower == 'expired' %}
+            <span style="color: var(--text-muted); font-size: 0.88rem;">
+              Window Closed
+            </span>
+          {% else %}
+            <div style="display: flex; gap: 0.5rem; justify-content: flex-end; align-items: center;">
+              {% if d.proposed and d.proposed_by != session.get('uid') %}
+                <form method="POST" action="{{ url_for('accept_deal_route', deal_id=d.id) }}" style="display: inline; margin: 0;">
+                  <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+                  <button type="submit" class="btn btn-sm btn-primary">
+                    Accept ₹{{ d.proposed }}
+                  </button>
+                </form>
+              {% endif %}
+
+              <form method="POST" action="{{ url_for('propose_deal_route', deal_id=d.id) }}" style="display: inline-flex; gap: 0.35rem; align-items: center; margin: 0;">
+                <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+                <input type="number" name="value" placeholder="₹ Value" min="100" step="50" style="width: 100px; padding: 0.32rem 0.5rem; font-size: 0.88rem;" required>
+                <button type="submit" class="btn btn-sm btn-secondary">
+                  Propose
+                </button>
+              </form>
+            </div>
+          {% endif %}
+        </td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% else %}
+<div class="card" style="text-align: center; padding: 2.5rem 1.5rem;">
+  <h3>No Active Deals Yet</h3>
+  <p style="max-width: 450px; margin: 0.5rem auto 1.5rem;">You have not initiated any produce negotiations yet. Browse open listings to propose a deal.</p>
+  <div>
+    <a href="{{ url_for('listings') }}" class="btn btn-primary">Browse Crop Listings</a>
+  </div>
+</div>
+{% endif %}
+
+{% endblock %}
