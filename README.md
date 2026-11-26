@@ -1,30 +1,29 @@
-# AnnaSaathi — भरोसेमंद सौदा, सही दाम
+# AnnaSaathi (भरोसेमंद सौदा, सही दाम)
 
-> **A Moderated Trust Layer for Informal Farmgate Trade**
+> A Moderated Trust Layer for Informal Farmgate Trade
 
 ---
 
 ## 👥 Team — FASALFORCE
 
 | Member | Role |
-|--------|------|
-| **Manav Setia** (Leader) | Backend, algorithms, trust scoring, Flask routes |
-| **Manas Jha** | Frontend — HTML templates, CSS, UI/UX |
-| **Lakshya Khatri** | Database — schema design, SQL queries, seed data |
+|---|---|
+| **Manav Setia** (Leader) | Backend, algorithms & Flask routes |
+| **Manas Jha** | Frontend, HTML templates & styling |
+| **Lakshya Khatri** | Database, schema design & seed data |
 
 ---
 
-## 🌾 What is AnnaSaathi?
+## 🌾 About the Project
 
-Indian smallholder farmers sell crops and buy inputs (seeds, fertiliser, pesticide) under **informal verbal agreements** — no receipts, no enforcement, no trust record. The dealer always knows the market rate; the farmer rarely does.
+In India, small farmers often sell their crops and buy inputs through **informal verbal deals** without any receipts, price transparency, or trust records. Dealers know the market rates, but farmers usually don't.
 
-AnnaSaathi is a lightweight web platform that adds a **thin digital trust layer** on top of this existing informal system without trying to replace it. It gives farmers:
-
-- A **public trust score** for every input dealer — before you deal
-- **Today's mandi price + MSP** — so you know if the offer is fair
-- A **sell-now vs hold advice** based on 7-day price trends
-- A way to **log and confirm deals** so your own reputation builds over time
-- An **evidence-gated grievance system** to report bad inputs without spam
+**AnnaSaathi** is a simple web platform that adds a digital trust layer on top of these everyday deals:
+- **Trust Scores:** Public reliability score for dealers and farmers based on past completed deals.
+- **Mandi Rates & MSP:** View daily wholesale prices and government MSP benchmarks before negotiating.
+- **Sell vs Hold Advice:** Simple trend-based recommendations (Rising / Falling / Flat) based on recent market movement.
+- **Deal Tracking:** Record proposed and confirmed deals with mutual confirmation.
+- **Grievance System:** Report defective inputs or wrong prices with photo proof.
 
 ---
 
@@ -145,29 +144,30 @@ Tests cover: trust score edge cases, price fetch, trend rule, deal state transit
 ## 📂 Project Structure
 
 ```
-annasaathi/
-├── app.py              # All Flask routes
-├── logic.py            # Business logic (prices, trend, MSP)
-├── trust_score.py      # AgriTrust Score v2 algorithm
-├── security.py         # Auth & password hashing
-├── i18n.py             # Bilingual string map
-├── seed.py             # Demo data seeder
-├── schema.sql          # Full DB schema
-├── create_admin.py     # One-time admin account setup
-├── requirements.txt
+Annasaathi/
+├── app.py              # Main Flask application & routing
+├── logic.py            # Core business rules (pricing, trend heuristics, sweeps)
+├── trust_score.py      # AgriTrust Score v2 computation algorithm
+├── security.py         # Session management, authentication, CSRF guards
+├── i18n.py             # Server-side bilingual translation mapping
+├── seed.py             # Database initialization & sample data loader
+├── schema.sql          # Relational SQLite database schema
+├── create_admin.py     # Administrative account provisioner
+├── requirements.txt    # Project runtime dependencies
 ├── data/
-│   ├── mandi_prices.csv    # AGMARKNET wholesale price data
-│   ├── msp.csv             # Government MSP by crop & season
-│   ├── shelf_life.csv      # Crop perishability in days
-│   └── dealers.csv         # Seed dealer directory
-├── templates/          # Jinja2 HTML templates
-├── static/             # CSS + JS
-├── tests/              # Unit tests
-└── uploads/            # Evidence photo storage (gitignored)
+│   ├── mandi_prices.csv    # Modal price records (AGMARKNET data)
+│   ├── msp.csv             # Central MSP baseline values by crop
+│   ├── shelf_life.csv      # Crop shelf-life & perishability limits
+│   └── dealers.csv         # Directory of verified local input dealers
+├── templates/          # Jinja2 HTML views (Hindi & English supported)
+├── static/             # Static assets (CSS styles & theme script)
+├── tests/              # Automated unit tests (unittest)
+└── uploads/            # Evidence image storage (secured with .gitkeep)
 ```
 
 ---
 
-## 📌 Note on Data
+## 📌 Data Note
 
-The original plan was to fetch live mandi prices directly through the AGMARKNET / data.gov.in API so rates would update automatically. We used a static CSV snapshot instead to keep the focus on building out the core features — trust scoring, deal lifecycle, and price advisory logic — without the added complexity of live API integration.
+- Mandi rates and MSP data are sourced from AGMARKNET datasets.
+- Static CSV snapshots are used so the project runs smoothly offline without needing live API keys.
