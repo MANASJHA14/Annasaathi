@@ -1,162 +1,253 @@
 {% extends "base.html" %}
 
-{% block title %}AnnaSaathi – {{ t('tagline') }}{% endblock %}
+{% block title %}{{ t('tagline') }}{% endblock %}
 
-{% block content %}
-<!-- Hero Banner -->
-<section class="hero-banner">
-  <div class="hero-content">
-    <h1 class="hero-title">AnnaSaathi</h1>
-    <div class="hero-tagline">{{ t("tagline") }}</div>
+{% block hero %}
+<section class="hero-band">
+  <div class="container hero-grid">
+    <div>
+      {% if session.get('uid') %}
+        {% if session.get('role') == 'farmer' %}
+          <h1 class="hero-title">Welcome back, {{ session.get('name') }}</h1>
+          <p class="hero-desc">
+            Your farm-to-trade hub. Check mandi prices, post new crop offerings, and manage bilateral trade agreements.
+          </p>
+          <div class="hero-actions">
+            <a href="{{ url_for('post_listing') }}" class="btn btn-primary">+ Post Produce Lot</a>
+            <a href="{{ url_for('my_deals') }}" class="btn btn-secondary">My Deals &amp; Negotiations</a>
+            <a href="{{ url_for('prices') }}" class="btn btn-secondary">Mandi Rates &amp; MSP</a>
+          </div>
+        {% elif session.get('role') == 'buyer' %}
+          <h1 class="hero-title">Welcome back, {{ session.get('name') }}</h1>
+          <p class="hero-desc">
+            Your procurement hub. Discover verified harvest lots directly from regional farmers and negotiate transparently.
+          </p>
+          <div class="hero-actions">
+            <a href="{{ url_for('listings') }}" class="btn btn-primary">Browse Crop Marketplace</a>
+            <a href="{{ url_for('my_deals') }}" class="btn btn-secondary">My Deals &amp; Negotiations</a>
+            <a href="{{ url_for('prices') }}" class="btn btn-secondary">Mandi Rates &amp; MSP</a>
+          </div>
+        {% elif session.get('role') == 'admin' %}
+          <h1 class="hero-title">Welcome back, {{ session.get('name') }}</h1>
+          <p class="hero-desc">
+            System moderation console. Monitor bilateral trade integrity, resolve grievance notices, and oversee platform activity.
+          </p>
+          <div class="hero-actions">
+            <a href="{{ url_for('admin_queue') }}" class="btn btn-primary">Open Moderation Queue</a>
+            <a href="{{ url_for('dealers') }}" class="btn btn-secondary">Input Dealers Directory</a>
+            <a href="{{ url_for('listings') }}" class="btn btn-secondary">Inspect Crop Lots</a>
+          </div>
+        {% endif %}
+      {% else %}
+        <h1 class="hero-title">A trusted deal, the right price</h1>
+        <p class="hero-desc">
+          A moderated trust layer for informal farm trade. Check mandi rates and MSP, list produce, negotiate directly and see counterparty trust scores.
+        </p>
+        <div class="hero-actions">
+          <a href="{{ url_for('listings') }}" class="btn btn-primary">Browse Crop Listings</a>
+          <a href="{{ url_for('prices') }}" class="btn btn-secondary">Mandi Rates &amp; MSP</a>
+          <a href="{{ url_for('login') }}" class="btn btn-secondary">Sign In / Register</a>
+        </div>
+      {% endif %}
+    </div>
 
-    <p class="hero-description">
-      Direct agricultural trade portal connecting farmers and buyers without middleman commission. Track daily mandi rates, compare MSP benchmarks, browse open produce lots, and find verified local input dealers.
-    </p>
-
-    <div class="hero-actions">
-      <a href="{{ url_for('listings') }}" class="btn btn-secondary">
-        Browse Crop Listings
-      </a>
-      <a href="{{ url_for('prices') }}" class="btn btn-secondary">
-        Mandi Rates &amp; MSP
-      </a>
-      <a href="{{ url_for('report_input') }}" class="btn btn-secondary">
-        Report Defective Input
-      </a>
-      <a href="{{ url_for('dealers') }}" class="btn btn-secondary">
-        Input Dealers Directory
-      </a>
+    <div class="hero-stats-grid">
+      <div class="hero-stat-cell">
+        <span class="stat-num">6,280</span>
+        <span class="stat-label">Mandi Price Records</span>
+      </div>
+      <div class="hero-stat-cell">
+        <span class="stat-num">70</span>
+        <span class="stat-label">MSP Records</span>
+      </div>
+      <div class="hero-stat-cell">
+        <span class="stat-num">40</span>
+        <span class="stat-label">Verified Input Dealers</span>
+      </div>
+      <div class="hero-stat-cell">
+        <span class="stat-num">7 Days</span>
+        <span class="stat-label">Mutual Deal Window</span>
+      </div>
     </div>
   </div>
 </section>
+{% endblock %}
 
-<!-- Summary Statistics -->
-<div class="value-ribbon">
-  <div class="ribbon-item">
-    <div class="ribbon-title">6,280+ Mandi Price Records</div>
-    <div class="ribbon-subtitle">Daily modal prices across regional agricultural mandis</div>
-  </div>
-  <div class="ribbon-item">
-    <div class="ribbon-title">40+ Verified Input Dealers</div>
-    <div class="ribbon-subtitle">Directory of seed, fertilizer, and pesticide retailers</div>
-  </div>
-  <div class="ribbon-item">
-    <div class="ribbon-title">Direct Farmer Negotiations</div>
-    <div class="ribbon-subtitle">Bilateral price proposal and acceptance flow</div>
-  </div>
-  <div class="ribbon-item">
-    <div class="ribbon-title">AgriTrust Reputation</div>
-    <div class="ribbon-subtitle">Reliability score calculated from verified trade history</div>
-  </div>
-</div>
-
-<!-- Main Services Grid -->
-<h2 class="section-title">
-  Platform Services
-</h2>
-
-<div class="feature-grid">
-  <!-- Card 1: Mandi Prices -->
-  <a href="{{ url_for('prices') }}" class="feature-card">
-    <h3>Mandi Rates &amp; MSP Advisory</h3>
-    <p>View daily modal prices across regional mandis with MSP comparison and sell/hold advisories.</p>
-    <div class="feature-card-footer">
-      <span>Check market rates &rarr;</span>
+{% block content %}
+{% if session.get('uid') and session.get('role') == 'farmer' %}
+  <!-- Farmer Operations -->
+  <h2 class="section-title">Farmer Operations</h2>
+  <div class="services-panel">
+    <div class="service-row">
+      <a href="{{ url_for('post_listing') }}" class="service-row-link">Post Produce Lot &rarr;</a>
+      <p class="service-row-desc">Publish available harvest produce with quantity in quintals, asking price, and expiry date to connect directly with verified buyers.</p>
     </div>
-  </a>
-
-  <!-- Card 2: Farmer Listings -->
-  <a href="{{ url_for('listings') }}" class="feature-card">
-    <h3>Crop Marketplace</h3>
-    <p>Browse fresh crop offerings posted directly by farmers with quantity and asking price.</p>
-    <div class="feature-card-footer">
-      <span>Explore listings &rarr;</span>
+    <div class="service-row">
+      <a href="{{ url_for('prices') }}" class="service-row-link">Mandi Rates &amp; MSP Advisory &rarr;</a>
+      <p class="service-row-desc">Check wholesale modal prices across mandis with government benchmark comparisons and sell-or-hold price guidance.</p>
     </div>
-  </a>
-
-  <!-- Card 3: Post Produce -->
-  <a href="{% if session.get('uid') %}{{ url_for('post_listing') }}{% else %}{{ url_for('login') }}{% endif %}" class="feature-card">
-    <h3>Post Harvest Lot</h3>
-    <p>Farmers can post harvested produce lots with asking price to connect with verified buyers.</p>
-    <div class="feature-card-footer">
-      <span>Post crop listing &rarr;</span>
+    <div class="service-row">
+      <a href="{{ url_for('my_deals') }}" class="service-row-link">My Deals &amp; Negotiations &rarr;</a>
+      <p class="service-row-desc">Review buyer proposals, submit counter-offers, and mutually lock confirmed rates within the 7-day trade window.</p>
     </div>
-  </a>
-
-  <!-- Card 4: Dealers Directory -->
-  <a href="{{ url_for('dealers') }}" class="feature-card">
-    <h3>Input Dealers Directory</h3>
-    <p>Find verified seed, fertilizer, and agrochemical dealers across districts with direct store contacts.</p>
-    <div class="feature-card-footer">
-      <span>Find local dealers &rarr;</span>
-    </div>
-  </a>
-
-  <!-- Card 5: Report Bad Input -->
-  <a href="{{ url_for('report_input') }}" class="feature-card">
-    <h3>Report Defective Input</h3>
-    <p>File quality notices for defective seeds or spurious chemicals with a 48-hour resolution window.</p>
-    <div class="feature-card-footer">
-      <span>File quality notice &rarr;</span>
-    </div>
-  </a>
-
-  <!-- Card 6: Trust Score -->
-  <a href="{% if session.get('uid') %}{{ url_for('trust_view', user_id=session['uid']) }}{% else %}{{ url_for('login') }}{% endif %}" class="feature-card">
-    <h3>AgriTrust Score</h3>
-    <p>View counterparty reliability scores based on completed deals and responsiveness.</p>
-    <div class="feature-card-footer">
-      <span>{% if session.get('uid') %}View your score{% else %}Login to view score{% endif %} &rarr;</span>
-    </div>
-  </a>
-</div>
-
-<!-- Test Accounts Box -->
-<div class="demo-accounts-box">
-  <div class="demo-header">
-    <h3>Demo Test Accounts</h3>
-    <p style="font-size: 0.92rem; color: var(--text-muted); margin: 0;">Use these test credentials to evaluate farmer, buyer, and admin functionality:</p>
-  </div>
-
-  <div class="demo-grid">
-    <!-- Farmer Card -->
-    <div class="demo-card">
-      <div class="demo-role-badge" style="color: var(--text);">Farmer (किसान)</div>
-      <div class="demo-field">
-        <span>Phone:</span>
-        <code class="demo-code">9876543210</code>
-      </div>
-      <div class="demo-field">
-        <span>Password:</span>
-        <code class="demo-code">farmer123</code>
-      </div>
-    </div>
-
-    <!-- Buyer Card -->
-    <div class="demo-card">
-      <div class="demo-role-badge" style="color: var(--text);">Buyer (व्यापारी)</div>
-      <div class="demo-field">
-        <span>Phone:</span>
-        <code class="demo-code">9876543211</code>
-      </div>
-      <div class="demo-field">
-        <span>Password:</span>
-        <code class="demo-code">buyer123</code>
-      </div>
-    </div>
-
-    <!-- Admin Card -->
-    <div class="demo-card">
-      <div class="demo-role-badge" style="color: var(--text);">Admin (प्रबंधक)</div>
-      <div class="demo-field">
-        <span>Phone:</span>
-        <code class="demo-code">9999999999</code>
-      </div>
-      <div class="demo-field">
-        <span>Password:</span>
-        <code class="demo-code">admin123</code>
-      </div>
+    <div class="service-row">
+      <a href="{{ url_for('report_input') }}" class="service-row-link">Report Defective Input &rarr;</a>
+      <p class="service-row-desc">File a digital grievance note with batch numbers and invoice details for 48-hour resolution from local input dealers.</p>
     </div>
   </div>
-</div>
+
+  <h2 class="section-title">How your trade works as a farmer</h2>
+  <div class="steps-strip">
+    <div class="step-col">
+      <div class="step-heading">1. List your crop lot</div>
+      <p class="step-body">Specify crop name, quantity in quintals, minimum asking price, and harvest availability date.</p>
+    </div>
+    <div class="step-col">
+      <div class="step-heading">2. Receive buyer proposals</div>
+      <p class="step-body">Registered buyers submit direct price offers. Counter-propose until you reach mutual agreement.</p>
+    </div>
+    <div class="step-col">
+      <div class="step-heading">3. Confirm within 7 days</div>
+      <p class="step-body">Both parties confirm the agreed transaction value directly without middleman cuts.</p>
+    </div>
+    <div class="step-col">
+      <div class="step-heading">4. Build AgriTrust score</div>
+      <p class="step-body">Every successfully completed trade strengthens your reliability score across the marketplace.</p>
+    </div>
+  </div>
+
+{% elif session.get('uid') and session.get('role') == 'buyer' %}
+  <!-- Buyer Operations -->
+  <h2 class="section-title">Procurement Operations</h2>
+  <div class="services-panel">
+    <div class="service-row">
+      <a href="{{ url_for('listings') }}" class="service-row-link">Browse Crop Marketplace &rarr;</a>
+      <p class="service-row-desc">Explore verified produce offerings posted directly by farmers with lot sizes, asking prices, and validity dates.</p>
+    </div>
+    <div class="service-row">
+      <a href="{{ url_for('my_deals') }}" class="service-row-link">My Deals &amp; Negotiations &rarr;</a>
+      <p class="service-row-desc">Track active negotiations, propose custom price values, and mutually confirm agreed rates within 7 days.</p>
+    </div>
+    <div class="service-row">
+      <a href="{{ url_for('prices') }}" class="service-row-link">Mandi Wholesale Trends &rarr;</a>
+      <p class="service-row-desc">View daily wholesale modal prices across regional mandis to formulate market-aligned, competitive proposals.</p>
+    </div>
+    <div class="service-row">
+      <a href="{{ url_for('dealers') }}" class="service-row-link">Input Dealers Directory &rarr;</a>
+      <p class="service-row-desc">Browse directory of verified regional seed, fertilizer, and agricultural chemical retailers.</p>
+    </div>
+  </div>
+
+  <h2 class="section-title">How procurement works for buyers</h2>
+  <div class="steps-strip">
+    <div class="step-col">
+      <div class="step-heading">1. Discover crop lots</div>
+      <p class="step-body">Filter harvest offerings by commodity, required volume, and farmer location.</p>
+    </div>
+    <div class="step-col">
+      <div class="step-heading">2. Propose purchase price</div>
+      <p class="step-body">Initiate contact and propose a fair wholesale price directly to the grower.</p>
+    </div>
+    <div class="step-col">
+      <div class="step-heading">3. Mutual confirmation</div>
+      <p class="step-body">Both sides confirm the agreed price within 7 days to close the trade.</p>
+    </div>
+    <div class="step-col">
+      <div class="step-heading">4. Earn buyer standing</div>
+      <p class="step-body">Consistent on-time deal confirmations build your score for priority access to fresh harvest lots.</p>
+    </div>
+  </div>
+
+{% elif session.get('uid') and session.get('role') == 'admin' %}
+  <!-- Admin Operations -->
+  <h2 class="section-title">Platform Moderation Controls</h2>
+  <div class="services-panel">
+    <div class="service-row">
+      <a href="{{ url_for('admin_queue') }}" class="service-row-link">Flagged Deals &amp; Price Outliers &rarr;</a>
+      <p class="service-row-desc">Inspect transactions automatically flagged for price deviations from mandi rates or expired confirmation windows.</p>
+    </div>
+    <div class="service-row">
+      <a href="{{ url_for('admin_queue') }}" class="service-row-link">Dealer Quality Notices &rarr;</a>
+      <p class="service-row-desc">Oversee 48-hour grievance notices filed by farmers for substandard seeds, fertilizers, or chemicals.</p>
+    </div>
+    <div class="service-row">
+      <a href="{{ url_for('dealers') }}" class="service-row-link">Verified Dealer Directory &rarr;</a>
+      <p class="service-row-desc">Manage regional retailer records, addresses, and authorized dealership certifications.</p>
+    </div>
+    <div class="service-row">
+      <a href="{{ url_for('listings') }}" class="service-row-link">Active Produce Offerings &rarr;</a>
+      <p class="service-row-desc">Supervise open crop marketplace lots, farmer identities, and commodity listings.</p>
+    </div>
+  </div>
+
+  <h2 class="section-title">Platform moderation protocol</h2>
+  <div class="steps-strip">
+    <div class="step-col">
+      <div class="step-heading">1. Outlier detection</div>
+      <p class="step-body">Deals outside 0.4x–2.5x of mandi modal rates are queued for administrative review.</p>
+    </div>
+    <div class="step-col">
+      <div class="step-heading">2. 48-Hour timer</div>
+      <p class="step-body">Unresolved dealer quality notices automatically escalate for Agricultural Officer review.</p>
+    </div>
+    <div class="step-col">
+      <div class="step-heading">3. Blame attribution</div>
+      <p class="step-body">Expired deals assign fault to the inactive party to ensure unbiased score calculations.</p>
+    </div>
+    <div class="step-col">
+      <div class="step-heading">4. Evidence hashing</div>
+      <p class="step-body">Quality grievance notes generate SHA-256 evidence digests for tamper verification.</p>
+    </div>
+  </div>
+
+{% else %}
+  <!-- Guest / Public Platform Services -->
+  <h2 class="section-title">Platform Services</h2>
+  <div class="services-panel">
+    <div class="service-row">
+      <a href="{{ url_for('prices') }}" class="service-row-link">Mandi Rates &amp; MSP &rarr;</a>
+      <p class="service-row-desc">View daily wholesale modal prices across regional mandis with MSP comparisons and sell or hold guidance.</p>
+    </div>
+    <div class="service-row">
+      <a href="{{ url_for('listings') }}" class="service-row-link">Crop Marketplace &rarr;</a>
+      <p class="service-row-desc">Browse active harvest lots posted by farmers with quantity in quintals and asking price.</p>
+    </div>
+    <div class="service-row">
+      <a href="{{ url_for('login') }}" class="service-row-link">Post Produce Lot &rarr;</a>
+      <p class="service-row-desc">List your harvested produce with quantity and asking price to connect directly with buyers.</p>
+    </div>
+    <div class="service-row">
+      <a href="{{ url_for('dealers') }}" class="service-row-link">Input Dealers Directory &rarr;</a>
+      <p class="service-row-desc">Search verified seed, fertilizer, and agrochemical retailers across regional districts.</p>
+    </div>
+    <div class="service-row">
+      <a href="{{ url_for('report_input') }}" class="service-row-link">Report Defective Input &rarr;</a>
+      <p class="service-row-desc">File a quality notice with batch details and invoice number for a 48-hour dealer response.</p>
+    </div>
+    <div class="service-row">
+      <a href="{{ url_for('login') }}" class="service-row-link">AgriTrust Score &rarr;</a>
+      <p class="service-row-desc">Check trader reliability calculated from completed deals, 24-hour responsiveness, and dispute history.</p>
+    </div>
+  </div>
+
+  <h2 class="section-title">How a deal works</h2>
+  <div class="steps-strip">
+    <div class="step-col">
+      <div class="step-heading">1. Farmer posts a lot</div>
+      <p class="step-body">Farmers list available produce with quantity in quintals, asking price, and expiry date.</p>
+    </div>
+    <div class="step-col">
+      <div class="step-heading">2. Private negotiation</div>
+      <p class="step-body">Buyer proposes a price and both sides negotiate privately on the deal.</p>
+    </div>
+    <div class="step-col">
+      <div class="step-heading">3. Confirm within 7 days</div>
+      <p class="step-body">Both parties confirm the agreed value within the 7-day confirmation window.</p>
+    </div>
+    <div class="step-col">
+      <div class="step-heading">4. Trust scores update</div>
+      <p class="step-body">Completed deals update trust scores; a missed window expires the deal and counts against trust.</p>
+    </div>
+  </div>
+{% endif %}
 {% endblock %}

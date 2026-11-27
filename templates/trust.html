@@ -1,133 +1,101 @@
 {% extends "base.html" %}
 
-{% block title %}AgriTrust Score - AnnaSaathi{% endblock %}
+{% block title %}AgriTrust Score{% endblock %}
 
 {% block content %}
 <div class="page-header">
   <div>
     <h1>AgriTrust Reputation Score</h1>
-    <p>Objective counterparty reliability index based on verified transaction history.</p>
+    <p>Reliability score based on verified transaction history.</p>
   </div>
 </div>
 
-<!-- Score Overview Card -->
-<div class="card" style="margin-bottom: 2rem;">
-  <div class="card-body" style="padding: 2rem;">
-    <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 2rem;">
-      <div style="display: flex; align-items: center; gap: 1.5rem;">
-        <div style="width: 95px; height: 95px; border-radius: 50%; background: var(--primary-subtle); border: 2.5px solid var(--primary); display: flex; flex-direction: column; align-items: center; justify-content: center;">
-          <span style="font-size: {% if score_val is not none %}2.1rem{% else %}1.6rem{% endif %}; font-weight: 800; color: var(--primary); line-height: 1;">
-            {{ score_val if score_val is not none else "N/A" }}
-          </span>
-          <span style="font-size: 0.72rem; color: var(--text-muted); font-weight: 600; text-transform: uppercase;">
-            {% if score_val is not none %}/ 100{% else %}Tier{% endif %}
-          </span>
+<div class="card" style="margin-bottom: 24px;">
+  <div class="card-body">
+    <div class="trust-summary-row">
+      <div class="trust-summary-left">
+        <div class="trust-score-box">
+          <span class="trust-score-val">{{ score_val if score_val is not none else "N/A" }}</span>
+          <span class="trust-score-sub">{% if score_val is not none %}/ 100{% else %}Tier{% endif %}</span>
         </div>
         <div>
-          <h2 style="font-size: 1.5rem; margin-bottom: 0.3rem; color: var(--text);">
-            {{ target_user.name }}
-          </h2>
-          <div style="display: flex; gap: 0.6rem; align-items: center; flex-wrap: wrap;">
-            <span class="badge" style="background: var(--bg-muted); border: 1px solid var(--border); font-size: 0.85rem; text-transform: capitalize;">
-              Role: {{ target_user.role }}
-            </span>
+          <h2 style="margin-bottom: 6px;">{{ target_user.name }}</h2>
+          <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
+            <span class="badge badge-neutral" style="text-transform: capitalize;">Role: {{ target_user.role }}</span>
             {% if target_user.role == 'admin' %}
-              <span class="badge role-admin" style="font-weight: 700;">
-                System Administrator
-              </span>
-              <span style="font-size: 0.88rem; color: var(--text-muted);">
-                &bull; Administrative oversight role (Audit & Moderation)
-              </span>
+              <span class="badge badge-neutral">System Administrator</span>
+              <span class="cell-muted">&bull; Administrative oversight role</span>
             {% else %}
               {% if score_info.label == 'Established' %}
-                <span class="badge role-farmer" style="font-weight: 700;">
-                  {{ score_info.label }} Trader
-                </span>
+                <span class="badge badge-success">{{ score_info.label }} Trader</span>
               {% elif score_info.label == 'Building' %}
-                <span class="badge role-buyer" style="font-weight: 700;">
-                  {{ score_info.label }} Reputation
-                </span>
+                <span class="badge badge-warning">{{ score_info.label }} Reputation</span>
               {% else %}
-                <span class="badge" style="background: var(--bg-muted); color: var(--text-muted); border: 1px solid var(--border);">
-                  {{ score_info.label }}
-                </span>
+                <span class="badge badge-neutral">{{ score_info.label }}</span>
               {% endif %}
-              <span style="font-size: 0.88rem; color: var(--text-muted);">
-                &bull; Backed by {{ score_info.backed_by }} unique counterparty{{ 's' if score_info.backed_by != 1 else '' }}
-              </span>
+              <span class="cell-muted">&bull; Backed by {{ score_info.backed_by }} unique counterparty{{ 's' if score_info.backed_by != 1 else '' }}</span>
             {% endif %}
           </div>
         </div>
       </div>
 
-      <div>
-        <a href="{{ url_for('my_deals') }}" class="btn btn-secondary">
-          View Verified Deals
-        </a>
-      </div>
+      {% if session.get('uid') == target_user.id %}
+        <div>
+          <a href="{{ url_for('my_deals') }}" class="btn btn-secondary">View Verified Deals</a>
+        </div>
+      {% elif target_user.role == 'farmer' %}
+        <div>
+          <a href="{{ url_for('listings') }}?q={{ target_user.name }}" class="btn btn-primary">Browse Farmer's Lots</a>
+        </div>
+      {% elif target_user.role == 'buyer' %}
+        <div>
+          <a href="{{ url_for('my_deals') }}" class="btn btn-secondary">Review Bilateral Deals</a>
+        </div>
+      {% endif %}
     </div>
   </div>
 </div>
 
-<!-- Three-Pillar Formula Breakdown Grid -->
-<h2 class="section-title">
-  Score Breakdown Components
-</h2>
+<h2 class="section-title">Score Breakdown Components</h2>
 
-<div class="feature-grid" style="grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));">
-  <!-- Pillar 1: Reliability -->
-  <div class="card" style="padding: 1.5rem;">
-    <h3 style="font-size: 1.15rem; color: var(--text); margin-bottom: 0.4rem;">
-      Reliability Factor (70% Weight)
-    </h3>
-    <p style="font-size: 0.92rem; color: var(--text-muted); margin-bottom: 1rem;">
-      Measures completed transaction history with weight distribution across unique counterparties.
-    </p>
-    <div style="background: var(--bg-muted); padding: 0.7rem 0.95rem; border-radius: var(--radius-sm); font-weight: 700; color: var(--primary);">
-      Reliability Index (C): {{ "%.2f"|format(score_info.C) if score_info.C is not none else "0.50 (Neutral Baseline)" }}
+<div class="pillars-grid">
+  <div class="pillar-card">
+    <h3 class="pillar-title">Reliability Factor (70% Weight)</h3>
+    <p class="pillar-desc">Measures completed transaction history with logarithmic value weighting across unique trading partners.</p>
+    <div class="pillar-metric">
+      Reliability Index (C): {{ "%.2f"|format(score_info.C) if score_info.C is not none else "0.50 (Baseline)" }}
     </div>
   </div>
 
-  <!-- Pillar 2: Responsiveness -->
-  <div class="card" style="padding: 1.5rem;">
-    <h3 style="font-size: 1.15rem; color: var(--text); margin-bottom: 0.4rem;">
-      Responsiveness (30% Weight)
-    </h3>
-    <p style="font-size: 0.92rem; color: var(--text-muted); margin-bottom: 1rem;">
-      Measures response rate to incoming price proposals within 24 hours.
-    </p>
-    <div style="background: var(--bg-muted); padding: 0.7rem 0.95rem; border-radius: var(--radius-sm); font-weight: 700; color: var(--primary);">
-      24h Response Rate (R): {{ "%.0f%%"|format(score_info.R * 100) if score_info.R is not none else "80% (Neutral Baseline)" }}
+  <div class="pillar-card">
+    <h3 class="pillar-title">Responsiveness (30% Weight)</h3>
+    <p class="pillar-desc">Response rate to bilateral price proposals within the 24-hour response window.</p>
+    <div class="pillar-metric">
+      24h Response Rate (R): {{ "%.0f%%"|format(score_info.R * 100) if score_info.R is not none else "50% (Neutral Baseline)" }}
     </div>
   </div>
 
-  <!-- Pillar 3: Dispute Penalty -->
-  <div class="card" style="padding: 1.5rem;">
-    <h3 style="font-size: 1.15rem; color: var(--text); margin-bottom: 0.4rem;">
-      Dispute Deductions
-    </h3>
-    <p style="font-size: 0.92rem; color: var(--text-muted); margin-bottom: 1rem;">
-      Direct penalty (-10 points per occurrence) for formal trade disputes upheld against the account.
-    </p>
-    <div style="background: var(--bg-muted); padding: 0.7rem 0.95rem; border-radius: var(--radius-sm); font-weight: 700; color: {% if disputes_lost > 0 %}var(--danger){% else %}var(--primary){% endif %};">
+  <div class="pillar-card">
+    <h3 class="pillar-title">Dispute Deductions</h3>
+    <p class="pillar-desc">Direct penalty (-10 points per occurrence) for formal quality or trade grievances upheld against the account.</p>
+    <div class="pillar-metric {% if disputes_lost > 0 %}pillar-metric-danger{% endif %}">
       Disputes Lost (D): {{ disputes_lost }} ({{ "-%d pts"|format(disputes_lost * 10) if disputes_lost > 0 else "0 deductions" }})
     </div>
   </div>
 </div>
 
-<!-- Explainability Card -->
-<div class="card" style="margin-top: 2rem;">
+<div class="card">
   <div class="card-header">
     <h3 class="card-title">How AgriTrust Prevents Manipulation</h3>
   </div>
-  <div class="card-body" style="font-size: 0.95rem; line-height: 1.65; color: var(--text-muted);">
-    <p style="margin-bottom: 0.75rem;">
-      Instead of simple 5-star ratings that can be easily manipulated with fake accounts, AgriTrust calculates reputation based on actual bilateral transactions:
+  <div class="card-body">
+    <p class="muted-note" style="margin-bottom: 10px;">
+      Instead of simple subjective 5-star ratings that are prone to manipulation, AgriTrust calculates reputation algorithmically from confirmed transactions:
     </p>
-    <ul style="margin-left: 1.5rem; display: flex; flex-direction: column; gap: 0.4rem;">
-      <li>Repeated transactions with the same counterparty count only as a single vote towards diversity.</li>
-      <li>Transaction volume is factored into scoring to reflect substantial trade experience.</li>
-      <li>New users start with a neutral baseline score rather than a zero penalty.</li>
+    <ul class="policy-list" style="margin-bottom: 0;">
+      <li>Repeated transactions with the same counterparty count once toward counterparty diversity.</li>
+      <li>Transaction scale is logarithmically factored to reflect verified commercial experience.</li>
+      <li>New participants start with a neutral Bayesian baseline rather than zero or inflated scores.</li>
     </ul>
   </div>
 </div>

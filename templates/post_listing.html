@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 
-{% block title %}Post Crop Listing - AnnaSaathi{% endblock %}
+{% block title %}Post Crop Listing{% endblock %}
 
 {% block content %}
 <div class="page-header">
@@ -15,54 +15,56 @@
   </div>
 </div>
 
-<div style="max-width: 580px; margin: 0 auto 3rem;">
+<div class="form-narrow-container">
   <div class="card">
     <div class="card-header">
       <h2 class="card-title">New Produce Offering</h2>
-      <p style="margin: 0.25rem 0 0; font-size: 0.95rem; color: var(--text-muted);">
+      <p class="card-subtitle">
         Enter lot specifications and whole-rupee asking price.
       </p>
     </div>
 
+    <div class="card-body">
     <form method="POST" action="{{ url_for('post_listing') }}">
       <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
 
       <div class="form-group">
         <label for="crop">Crop / Commodity: *</label>
         <select id="crop" name="crop" required>
-          <option value="Wheat">Wheat (गेहूँ)</option>
-          <option value="Paddy (Common)">Paddy / Rice (धान)</option>
-          <option value="Mustard">Mustard (सरसों)</option>
-          <option value="Potato">Potato (आलू)</option>
-          <option value="Onion">Onion (प्याज़)</option>
-          <option value="Tomato">Tomato (टमाटर)</option>
+          <option value="Wheat" {% if form and form.get('crop') == 'Wheat' %}selected{% endif %}>Wheat (गेहूं)</option>
+          <option value="Paddy (Common)" {% if form and form.get('crop') == 'Paddy (Common)' %}selected{% endif %}>Paddy / Rice (धान)</option>
+          <option value="Mustard" {% if form and form.get('crop') == 'Mustard' %}selected{% endif %}>Mustard (सरसों)</option>
+          <option value="Potato" {% if form and form.get('crop') == 'Potato' %}selected{% endif %}>Potato (आलू)</option>
+          <option value="Onion" {% if form and form.get('crop') == 'Onion' %}selected{% endif %}>Onion (प्याज़)</option>
+          <option value="Tomato" {% if form and form.get('crop') == 'Tomato' %}selected{% endif %}>Tomato (टमाटर)</option>
         </select>
       </div>
 
-      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
+      <div class="form-grid-2">
         <div class="form-group">
           <label for="quantity_quintal">Quantity (Quintals): *</label>
-          <input type="number" id="quantity_quintal" name="quantity_quintal" min="0.5" step="0.5" placeholder="e.g. 25.0" required>
+          <input type="number" id="quantity_quintal" name="quantity_quintal" min="0.5" step="0.5" placeholder="e.g. 25.0" value="{{ form.get('quantity_quintal', '') if form else '' }}" required>
         </div>
 
         <div class="form-group">
           <label for="asking_price_per_quintal">Asking Price (₹ / quintal): *</label>
-          <input type="number" id="asking_price_per_quintal" name="asking_price_per_quintal" min="100" step="10" placeholder="e.g. 2450" required>
+          <input type="number" id="asking_price_per_quintal" name="asking_price_per_quintal" min="100" step="10" placeholder="e.g. 2450" value="{{ form.get('asking_price_per_quintal', '') if form else '' }}" required>
         </div>
       </div>
 
       <div class="form-group">
         <label for="expiry_date">Listing Valid Until: *</label>
-        <input type="date" id="expiry_date" name="expiry_date" required>
+        <input type="date" id="expiry_date" name="expiry_date" min="{{ today }}" value="{{ form.get('expiry_date', '') if form else '' }}" required>
         <small class="form-text">Choose a realistic date based on harvest perishability.</small>
       </div>
 
       <div style="margin-top: 1.5rem;">
-        <button type="submit" class="btn btn-primary btn-block" style="padding: 0.8rem;">
+        <button type="submit" class="btn btn-primary btn-block">
           Publish Crop Listing
         </button>
       </div>
     </form>
+    </div>
   </div>
 </div>
 {% endblock %}

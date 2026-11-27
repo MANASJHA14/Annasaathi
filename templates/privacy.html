@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 
-{% block title %}Privacy Policy &amp; Data Protection - AnnaSaathi{% endblock %}
+{% block title %}Privacy Policy &amp; Data Protection{% endblock %}
 
 {% block content %}
 <div class="page-header">
@@ -10,56 +10,43 @@
   </div>
 </div>
 
-<div style="max-width: 860px; margin: 0 auto 3rem;">
-  <div class="card">
-    <div class="card-header">
-      <h2 class="card-title">Data Protection &amp; User Privacy</h2>
-      <p style="margin: 0.25rem 0 0; font-size: 0.95rem; color: var(--text-muted);">
-        How AnnaSaathi handles and protects agricultural trade data.
-      </p>
-    </div>
-
-    <div style="font-size: 1rem; line-height: 1.7; color: var(--text); padding: 1.75rem;">
-      <h3 style="font-size: 1.2rem; color: var(--primary); margin: 0.25rem 0 0.5rem;">1. Data Minimisation</h3>
-      <p style="margin-bottom: 0.75rem;">Under the principles of the DPDP Act 2023, AnnaSaathi only collects the minimum data required to facilitate trades:</p>
-      <ul style="margin-left: 1.5rem; margin-bottom: 1.5rem; display: flex; flex-direction: column; gap: 0.4rem;">
-        <li><strong>No Identity Cards:</strong> We do not ask for or store Aadhaar numbers, PAN cards, or biometric information.</li>
-        <li><strong>No Financial Credentials:</strong> Transactions are recorded as self-reported agreement values in Indian Rupees. No bank account logins or UPI PINs are ever requested.</li>
-        <li><strong>Image Metadata Stripping:</strong> Photos uploaded with quality notices have camera EXIF data and GPS coordinates stripped before being saved.</li>
-      </ul>
-
-      <h3 style="font-size: 1.2rem; color: var(--primary); margin: 1.25rem 0 0.5rem;">2. Mutual Consent Phone Numbers</h3>
-      <p style="margin-bottom: 1.5rem;">Mobile numbers of farmers are not exposed publicly to prevent spam and predatory broker calls. Contact details are shared only when both buyer and farmer initiate and mutually accept a produce deal.</p>
-
-      <h3 style="font-size: 1.2rem; color: var(--primary); margin: 1.25rem 0 0.5rem;">3. Quality Notice Resolution</h3>
-      <p style="margin-bottom: 0.75rem;">When filing notices regarding defective seeds or chemicals:</p>
-      <ul style="margin-left: 1.5rem; margin-bottom: 1.5rem; display: flex; flex-direction: column; gap: 0.4rem;">
-        <li>Dealers receive a direct link with a 48-hour resolution window to address the issue.</li>
-        <li>The system generates a standard printable memorandum suitable for presentation to the local Agricultural Inspector if unresolved.</li>
-      </ul>
-
-      <div style="background: var(--bg-muted); padding: 1.15rem; border-radius: var(--radius); border-left: 4px solid var(--primary); margin: 1.5rem 0;">
-        <strong style="color: var(--text);">Academic Disclaimer:</strong>
-        <p style="font-size: 0.92rem; margin-top: 0.25rem; margin-bottom: 0; color: var(--text-muted);">
-          AnnaSaathi is developed as a student engineering mini-project to demonstrate fair bilateral trade mechanisms and data protection compliance. For official commercial disputes, please contact the local District Agricultural Office.
-        </p>
-      </div>
-
-      {% if session.get('uid') %}
-        <div style="margin-top: 2rem; padding-top: 1.5rem; border-top: 1px dashed var(--danger);">
-          <h3 style="color: var(--danger); font-size: 1.15rem; margin-bottom: 0.5rem;">Right to Erasure (Delete Account)</h3>
-          <p style="font-size: 0.92rem; color: var(--text-muted); margin-bottom: 1rem;">
-            Under the DPDP Act 2023, you can delete your account at any time. This will permanently remove your login credentials, name, and phone number from the database.
-          </p>
-
-          <form method="POST" action="{{ url_for('delete_account_route') }}" onsubmit="return confirm('Are you sure you want to permanently delete your account? This action cannot be undone.');">
-            <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
-            <button type="submit" class="btn btn-danger btn-sm">{{ t("delete_account") }}</button>
-          </form>
-        </div>
-      {% endif %}
-    </div>
-
+<div class="policy-doc">
+  <div class="policy-section">
+    <h2>1. Data Minimisation</h2>
+    <p>Under the principles of the DPDP Act 2023, AnnaSaathi only collects the minimum data required to facilitate trades:</p>
+    <ul class="policy-list">
+      <li><strong>No Identity Cards:</strong> We do not ask for or store Aadhaar numbers, PAN cards, or biometric information.</li>
+      <li><strong>No Financial Credentials:</strong> Transactions are recorded as self-reported agreement values in Indian Rupees. No bank account logins or UPI PINs are ever requested.</li>
+      <li><strong>Image Metadata Stripping:</strong> Photos uploaded with quality notices have camera EXIF data and GPS coordinates stripped before being saved.</li>
+    </ul>
   </div>
+
+  <div class="policy-section">
+    <h2>2. Mutual Consent Phone Numbers</h2>
+    <p>Mobile numbers of farmers are not exposed publicly to prevent spam and predatory broker calls. Contact details are shared only when both buyer and farmer initiate and mutually accept a produce deal.</p>
+  </div>
+
+  <div class="policy-section">
+    <h2>3. Quality Notice Resolution</h2>
+    <p>When filing notices regarding defective seeds or chemicals:</p>
+    <ul class="policy-list">
+      <li>Dealers receive a direct link with a 48-hour resolution window to address the issue.</li>
+      <li>The system generates a standard printable memorandum suitable for presentation to the local Agricultural Inspector if unresolved.</li>
+    </ul>
+  </div>
+
+  {% if session.get('uid') %}
+    <div class="erasure-section">
+      <h2>Right to Erasure (Delete Account)</h2>
+      <p class="muted-note" style="margin-bottom: 12px;">
+        Under the DPDP Act 2023, you can delete your account at any time. This will permanently remove your login credentials, name, and phone number from the database.
+      </p>
+
+      <form method="POST" action="{{ url_for('delete_account_route') }}" onsubmit="return confirm('Are you sure you want to permanently delete your account? This action cannot be undone.');">
+        <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+        <button type="submit" class="btn btn-danger-outline btn-sm">{{ t("delete_account") }}</button>
+      </form>
+    </div>
+  {% endif %}
 </div>
 {% endblock %}

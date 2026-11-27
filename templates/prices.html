@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 
-{% block title %}Mandi Rates &amp; MSP - AnnaSaathi{% endblock %}
+{% block title %}Mandi Rates &amp; MSP{% endblock %}
 
 {% block content %}
 <div class="page-header">
@@ -10,53 +10,37 @@
   </div>
 </div>
 
-<!-- MSP Advisory Card -->
-<div class="card" style="margin-bottom: 2rem;">
-  <div class="card-header" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.75rem;">
-    <h3 style="margin: 0; font-size: 1.25rem;">
-      Market Price vs Minimum Support Price (MSP) — {{ target_commodity }}
-    </h3>
-    <div>
-      {% if 'sell' in recommendation.lower() %}
-        <span class="badge role-farmer" style="font-size: 0.92rem; padding: 0.35rem 0.85rem; font-weight: 700;">
-          Advisory: {{ recommendation }}
-        </span>
-      {% else %}
-        <span class="badge role-buyer" style="font-size: 0.92rem; padding: 0.35rem 0.85rem; font-weight: 700;">
-          Advisory: {{ recommendation }}
-        </span>
-      {% endif %}
-    </div>
+<!-- Advisory Summary -->
+<div class="advisory-line {% if 'sell' in recommendation.lower() %}advisory-sell{% else %}advisory-hold{% endif %}">
+  <span class="advisory-label">Advisory:</span>
+  <span class="advisory-text">{{ recommendation }}</span>
+  <span class="advisory-hint">
+    {% if 'sell' in recommendation.lower() %}
+      &mdash; Current mandi rate is above government benchmark. Good time to sell.
+    {% else %}
+      &mdash; Current rate is below or near MSP. Consider holding harvest lot if storage permits.
+    {% endif %}
+  </span>
+</div>
+<p class="muted-note">Advisory compares the 7-day and 28-day average mandi price. Perishable crops are always advised to sell now.</p>
+
+<!-- MSP Summary Row -->
+<div class="msp-def-row">
+  <div class="msp-def-col">
+    <span class="msp-def-label">Benchmark Commodity</span>
+    <span class="msp-def-val" style="color: var(--text);">{{ target_commodity }}</span>
   </div>
-  <div class="card-body">
-    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 1.5rem;">
-      <div>
-        <div style="color: var(--text-muted); font-size: 0.88rem; margin-bottom: 0.2rem;">Latest Mandi Modal Price:</div>
-        <div style="font-size: 1.6rem; font-weight: 800; color: var(--text);">₹{{ prices[0].price if prices else '2,400' }} <span style="font-size: 0.88rem; font-weight: 500; color: var(--text-muted);">/ quintal</span></div>
-      </div>
-      <div>
-        <div style="color: var(--text-muted); font-size: 0.88rem; margin-bottom: 0.2rem;">Government Support Price (MSP):</div>
-        <div style="font-size: 1.6rem; font-weight: 800; color: var(--primary);">₹{{ msp }} <span style="font-size: 0.88rem; font-weight: 500; color: var(--text-muted);">/ quintal</span></div>
-      </div>
-      <div>
-        <div style="color: var(--text-muted); font-size: 0.88rem; margin-bottom: 0.2rem;">Recommendation Summary:</div>
-        <div style="font-size: 0.98rem; font-weight: 600; color: var(--text); line-height: 1.45;">
-          {% if 'sell' in recommendation.lower() %}
-            Current mandi rate is above the government benchmark. Good time to sell.
-          {% else %}
-            Current rate is below or near MSP. Consider holding harvest lot if storage permits.
-          {% endif %}
-        </div>
-      </div>
-    </div>
+  <div class="msp-def-col">
+    <span class="msp-def-label">Latest Mandi Modal Price</span>
+    <span class="msp-def-val">&#8377;{{ "{:,}".format(prices[0].price) if prices else '2,400' }} <small>/ qt</small></span>
+  </div>
+  <div class="msp-def-col">
+    <span class="msp-def-label">Government Benchmark (MSP)</span>
+    <span class="msp-def-val">&#8377;{{ "{:,}".format(msp) }} <small>/ qt</small></span>
   </div>
 </div>
 
-<h2 class="section-title">
-  Recent Mandi Modal Rates
-</h2>
-
-<!-- Search & Filter Card -->
+<!-- Search & Filter Bar -->
 <div class="filter-card">
   <form method="get" action="{{ url_for('prices') }}">
     <div class="filter-grid">
@@ -69,7 +53,7 @@
           type="text"
           id="prices_search_input"
           name="q"
-          placeholder="Type to search (e.g. 'wh', 'agra', 'hapur', 'wheat')..."
+          placeholder="Type to search (e.g. 'agra', 'hapur', 'wheat')..."
           value="{{ query }}"
           oninput="liveFilterPrices()"
           autocomplete="off"
@@ -87,66 +71,56 @@
       </div>
 
       <div class="filter-actions-wrap">
-        <button type="submit" class="btn btn-primary">
-          Filter Rates
-        </button>
-
+        <button type="submit" class="btn btn-primary">Filter Rates</button>
         {% if query or selected_commodity %}
-          <a href="{{ url_for('prices') }}" class="btn btn-secondary">
-            Reset
-          </a>
+          <a href="{{ url_for('prices') }}" class="btn btn-secondary">Reset</a>
         {% endif %}
       </div>
     </div>
   </form>
 </div>
 
-<div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.75rem; font-size: 0.9rem; color: var(--text-muted);">
+<div class="muted-note" style="margin-bottom: 10px;">
   <span id="prices_counter_text">Showing <strong>{{ prices|length }}</strong> recorded prices{% if query %} matching "<em>{{ query }}</em>"{% endif %}{% if selected_commodity %} for <strong>{{ selected_commodity }}</strong>{% endif %}</span>
 </div>
 
 {% if prices %}
-<div class="table-responsive">
-  <table class="price-table">
-    <thead>
-      <tr>
-        <th>Market / Mandi</th>
-        <th>Commodity</th>
-        <th>Recorded Date</th>
-        <th style="text-align: right;">Modal Price (₹/quintal)</th>
-      </tr>
-    </thead>
-    <tbody id="prices_table_body">
-    {% for p in prices %}
-      <tr class="price-row" data-market="{{ p.market|lower }}" data-commodity="{{ p.commodity|lower }}">
-        <td>
-          <span style="font-weight: 600;">{{ p.market }}</span>
-        </td>
-        <td>
-          <span class="badge badge-crop">
-            {{ p.commodity }}
-          </span>
-        </td>
-        <td>
-          <span style="color: var(--text-muted); font-size: 0.92rem;">{{ p.date }}</span>
-        </td>
-        <td style="text-align: right;">
-          <span class="badge badge-price">₹{{ p.price }} / qt</span>
-        </td>
-      </tr>
-    {% endfor %}
-      <tr id="prices_live_empty_row" style="display: none;">
-        <td colspan="4" style="text-align: center; padding: 2rem 1rem; color: var(--text-muted);">
-          No mandi prices matched your search. Try typing a different market or commodity.
-        </td>
-      </tr>
-    </tbody>
-  </table>
+<div class="table-wrap">
+  <div class="table-scroll table-scroll-tall">
+    <table class="price-table table-stackable" id="prices_table">
+      <thead>
+        <tr>
+          <th scope="col">Market / Mandi</th>
+          <th scope="col">Commodity</th>
+          <th scope="col" class="sortable" aria-sort="none" onclick="sortPricesTable(2, 'str', this)">Recorded Date</th>
+          <th scope="col" class="num sortable" aria-sort="none" onclick="sortPricesTable(3, 'num', this)">Modal Price (&#8377;/qt)</th>
+        </tr>
+      </thead>
+      <tbody id="prices_table_body">
+      {% for p in prices %}
+        <tr class="price-row" data-market="{{ p.market|lower }}" data-commodity="{{ p.commodity|lower }}" data-date="{{ p.date }}" data-price="{{ p.price }}">
+          <td data-label="Market / Mandi" class="cell-strong">{{ p.market }}</td>
+          <td data-label="Commodity">{{ p.commodity }}</td>
+          <td data-label="Recorded Date" class="cell-muted">{{ p.date }}</td>
+          <td data-label="Modal Price" class="num">
+            <span class="price-val-amber">&#8377;{{ "{:,}".format(p.price) }}</span>
+            <span class="price-unit">/ qt</span>
+          </td>
+        </tr>
+      {% endfor %}
+        <tr id="prices_live_empty_row" class="empty-row-cell" style="display: none;">
+          <td colspan="4" class="cell-muted" style="text-align: center; padding: 24px 16px;">
+            No mandi prices matched your search. Try typing a different market or commodity.
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
 </div>
 {% else %}
-<div class="card" style="text-align: center; padding: 2.5rem 1.5rem;">
-  <h3>No Price Data Available</h3>
-  <p style="max-width: 450px; margin: 0.5rem auto 1.5rem;">Price records are updated regularly when mandi transactions occur.</p>
+<div class="empty-state">
+  <p>No price records matched your filter.</p>
+  <a href="{{ url_for('prices') }}" class="btn btn-secondary btn-sm">View All Prices</a>
 </div>
 {% endif %}
 
@@ -154,8 +128,10 @@
   function liveFilterPrices() {
     var searchInput = document.getElementById('prices_search_input');
     var commSelect = document.getElementById('prices_commodity_select');
-    var q = (searchInput ? searchInput.value : '').trim().toLowerCase();
-    var comm = (commSelect ? commSelect.value : '').trim().toLowerCase();
+    var rawQ = searchInput ? searchInput.value : '';
+    var q = rawQ.trim().toLowerCase();
+    var comm = commSelect ? commSelect.value : '';
+    var commLower = comm.trim().toLowerCase();
 
     var rows = document.querySelectorAll('#prices_table_body tr.price-row');
     var visibleCount = 0;
@@ -166,7 +142,7 @@
       var combined = market + ' ' + commodity;
 
       var matchesQuery = !q || combined.indexOf(q) !== -1;
-      var matchesComm = !comm || commodity === comm;
+      var matchesComm = !commLower || commodity === commLower;
 
       if (matchesQuery && matchesComm) {
         row.style.display = '';
@@ -178,9 +154,30 @@
 
     var counter = document.getElementById('prices_counter_text');
     if (counter) {
-      counter.innerHTML = 'Showing <strong>' + visibleCount + '</strong> recorded prices' + 
-        (q ? ' matching "<em>' + q + '</em>"' : '') + 
-        (comm ? ' for <strong>' + comm + '</strong>' : '');
+      while (counter.firstChild) {
+        counter.removeChild(counter.firstChild);
+      }
+      counter.appendChild(document.createTextNode('Showing '));
+      var strongCount = document.createElement('strong');
+      strongCount.textContent = visibleCount;
+      counter.appendChild(strongCount);
+      counter.appendChild(document.createTextNode(' recorded prices'));
+
+      var trimmedQuery = rawQ.trim();
+      if (trimmedQuery) {
+        counter.appendChild(document.createTextNode(' matching "'));
+        var emQuery = document.createElement('em');
+        emQuery.textContent = trimmedQuery;
+        counter.appendChild(emQuery);
+        counter.appendChild(document.createTextNode('"'));
+      }
+
+      if (comm) {
+        counter.appendChild(document.createTextNode(' for '));
+        var strongComm = document.createElement('strong');
+        strongComm.textContent = comm;
+        counter.appendChild(strongComm);
+      }
     }
 
     var emptyRow = document.getElementById('prices_live_empty_row');
@@ -188,6 +185,31 @@
       emptyRow.style.display = (visibleCount === 0) ? '' : 'none';
     }
   }
-</script>
 
+  function sortPricesTable(colIdx, type, thEl) {
+    var tbody = document.getElementById('prices_table_body');
+    if (!tbody) return;
+    var current = thEl.getAttribute('aria-sort') || 'none';
+    var dir = (current === 'ascending') ? 'descending' : 'ascending';
+
+    thEl.parentNode.querySelectorAll('th.sortable').forEach(function(th) {
+      th.setAttribute('aria-sort', 'none');
+    });
+    thEl.setAttribute('aria-sort', dir);
+
+    var rows = Array.prototype.slice.call(tbody.querySelectorAll('tr.price-row'));
+    rows.sort(function(a, b) {
+      var av = type === 'num' ? parseFloat(a.getAttribute('data-price') || '0') : (a.getAttribute('data-date') || '');
+      var bv = type === 'num' ? parseFloat(b.getAttribute('data-price') || '0') : (b.getAttribute('data-date') || '');
+      if (av < bv) return dir === 'ascending' ? -1 : 1;
+      if (av > bv) return dir === 'ascending' ? 1 : -1;
+      return 0;
+    });
+
+    var emptyRow = document.getElementById('prices_live_empty_row');
+    rows.forEach(function(r) {
+      tbody.insertBefore(r, emptyRow);
+    });
+  }
+</script>
 {% endblock %}

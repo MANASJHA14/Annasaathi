@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 
-{% block title %}Crop Marketplace - AnnaSaathi{% endblock %}
+{% block title %}Crop Marketplace{% endblock %}
 
 {% block content %}
 <div class="page-header">
@@ -8,20 +8,16 @@
     <h1>Crop Marketplace</h1>
     <p>Direct produce offerings posted by registered farmers across regional markets.</p>
   </div>
-  <div>
+  <div class="page-header-actions">
     {% if session.get('uid') and session.get('role') == 'farmer' %}
-      <a href="{{ url_for('post_listing') }}" class="btn btn-primary">
-        + Post Crop Lot
-      </a>
+      <a href="{{ url_for('post_listing') }}" class="btn btn-primary">+ Post Crop Lot</a>
     {% elif not session.get('uid') %}
-      <a href="{{ url_for('login') }}" class="btn btn-primary">
-        + Post Crop Lot
-      </a>
+      <a href="{{ url_for('login') }}" class="btn btn-primary">+ Post Crop Lot</a>
     {% endif %}
   </div>
 </div>
 
-<!-- Search & Filter Card -->
+<!-- Search & Filter Bar -->
 <div class="filter-card">
   <form method="get" action="{{ url_for('listings') }}">
     <div class="filter-grid">
@@ -34,7 +30,7 @@
           type="text"
           id="listings_search_input"
           name="q"
-          placeholder="Type to search (e.g. 'wh', 'wheat', 'ramesh', farmer)..."
+          placeholder="Type to search (e.g. 'wheat', 'ramesh', farmer)..."
           value="{{ query }}"
           oninput="liveFilterListings()"
           autocomplete="off"
@@ -52,99 +48,92 @@
       </div>
 
       <div class="filter-actions-wrap">
-        <button type="submit" class="btn btn-primary">
-          Filter Lots
-        </button>
-
+        <button type="submit" class="btn btn-primary">Filter Lots</button>
         {% if query or selected_crop %}
-          <a href="{{ url_for('listings') }}" class="btn btn-secondary">
-            Reset
-          </a>
+          <a href="{{ url_for('listings') }}" class="btn btn-secondary">Reset</a>
         {% endif %}
       </div>
     </div>
   </form>
 </div>
 
-<div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.75rem; font-size: 0.9rem; color: var(--text-muted);">
+<div class="muted-note" style="margin-bottom: 10px;">
   <span id="listings_counter_text">Showing <strong>{{ listings|length }}</strong> available crop offerings{% if query %} matching "<em>{{ query }}</em>"{% endif %}{% if selected_crop %} for <strong>{{ selected_crop }}</strong>{% endif %}</span>
 </div>
 
 {% if listings %}
-<div class="table-responsive">
-  <table class="listings-table">
-    <thead>
-      <tr>
-        <th style="width: 70px;">ID</th>
-        <th>Farmer</th>
-        <th>Crop</th>
-        <th>Quantity</th>
-        <th>Asking Price</th>
-        <th>Valid Until</th>
-        <th style="text-align: right;">Action</th>
-      </tr>
-    </thead>
-    <tbody id="listings_table_body">
-    {% for l in listings %}
-      <tr class="listing-row" data-farmer="{{ l.farmer|lower }}" data-crop="{{ l.crop|lower }}">
-        <td>
-          <span style="font-weight: 700; color: var(--text-muted);">#{{ l.id }}</span>
-        </td>
-        <td>
-          <span style="font-weight: 600;">{{ l.farmer }}</span>
-        </td>
-        <td>
-          <span class="badge badge-crop">
-            {{ l.crop }}
-          </span>
-        </td>
-        <td>
-          <span style="font-weight: 600; font-size: 1rem;">{{ l.quantity }}</span>
-          <span style="color: var(--text-muted); font-size: 0.88rem;">quintals</span>
-        </td>
-        <td>
-          <span class="badge badge-price">₹{{ l.price }} <span style="font-weight: normal; font-size: 0.82rem;">/ qt</span></span>
-        </td>
-        <td>
-          <span style="color: var(--text-muted); font-size: 0.92rem;">{{ l.expiry }}</span>
-        </td>
-        <td style="text-align: right;">
-          {% if session.get('uid') %}
-            <form method="POST" action="{{ url_for('contact_listing_route', listing_id=l.id) }}" style="display: inline; margin: 0; padding: 0;">
-              <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
-              <button type="submit" class="btn btn-sm btn-primary">
-                {{ t("contact") }}
-              </button>
-            </form>
-          {% else %}
-            <a href="{{ url_for('login') }}" class="btn btn-sm btn-secondary">
-              {{ t("login") }}
-            </a>
-          {% endif %}
-        </td>
-      </tr>
-    {% endfor %}
-      <tr id="listings_live_empty_row" style="display: none;">
-        <td colspan="7" style="text-align: center; padding: 2rem 1rem; color: var(--text-muted);">
-          No crop offerings matched your search. Try typing a different crop or farmer name.
-        </td>
-      </tr>
-    </tbody>
-  </table>
+<div class="table-wrap">
+  <div class="table-scroll">
+    <table class="listings-table table-stackable" id="listings_table">
+      <thead>
+        <tr>
+          <th scope="col" style="width: 70px;">ID</th>
+          <th scope="col">Farmer</th>
+          <th scope="col">Crop</th>
+          <th scope="col" class="num">Quantity</th>
+          <th scope="col" class="num sortable" aria-sort="none" onclick="sortListingsByPrice(this)">Asking Price</th>
+          <th scope="col">Valid Until</th>
+          <th scope="col" class="num">Action</th>
+        </tr>
+      </thead>
+      <tbody id="listings_table_body">
+      {% for l in listings %}
+        <tr class="listing-row" data-farmer="{{ l.farmer|lower }}" data-crop="{{ l.crop|lower }}" data-price="{{ l.price }}">
+          <td data-label="ID" class="cell-muted">#{{ l.id }}</td>
+          <td data-label="Farmer">
+            <a href="{{ url_for('trust_view', user_id=l.farmer_id) }}" class="cell-strong" title="Inspect Farmer AgriTrust Score">{{ l.farmer }}</a>
+            <div style="display: flex; gap: 6px; align-items: center; margin-top: 4px; flex-wrap: wrap;">
+              {% if l.farmer_trust is not none %}
+                <a href="{{ url_for('trust_view', user_id=l.farmer_id) }}" class="badge badge-trust" title="AgriTrust Score">{{ l.farmer_trust }} / 100</a>
+              {% else %}
+                <a href="{{ url_for('trust_view', user_id=l.farmer_id) }}" class="badge badge-neutral" title="New Trader Baseline">New (50)</a>
+              {% endif %}
+              {% if l.fpo_name %}
+                <span class="cell-muted" style="font-size: 0.82rem;">{{ l.fpo_name }}</span>
+              {% endif %}
+            </div>
+          </td>
+          <td data-label="Crop">{{ l.crop }}</td>
+          <td data-label="Quantity" class="num">
+            <span class="cell-strong">{{ l.quantity }}</span>
+            <span class="price-unit">qt</span>
+          </td>
+          <td data-label="Asking Price" class="num">
+            <span class="price-val">&#8377;{{ "{:,}".format(l.price|int) }}</span>
+            <span class="price-unit">/ qt</span>
+          </td>
+          <td data-label="Valid Until" class="cell-muted">{{ l.expiry }}</td>
+          <td data-label="Action" class="num">
+            {% if session.get('uid') %}
+              <form method="POST" action="{{ url_for('contact_listing_route', listing_id=l.id) }}" style="display: inline; margin: 0;">
+                <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+                <button type="submit" class="btn btn-sm btn-primary">{{ t("contact") }}</button>
+              </form>
+            {% else %}
+              <a href="{{ url_for('login') }}" class="btn btn-sm btn-secondary">{{ t("login") }}</a>
+            {% endif %}
+          </td>
+        </tr>
+      {% endfor %}
+        <tr id="listings_live_empty_row" class="empty-row-cell" style="display: none;">
+          <td colspan="7" class="cell-muted" style="text-align: center; padding: 24px 16px;">
+            No crop offerings matched your search. Try typing a different crop or farmer name.
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
 </div>
 {% else %}
-<div class="card" style="text-align: center; padding: 2.5rem 1.5rem;">
-  <h3>No Active Listings Available</h3>
-  <p style="max-width: 450px; margin: 0.5rem auto 1.5rem;">There are currently no open crop offerings matching your criteria.</p>
-  <div>
-    {% if query or selected_crop %}
-      <a href="{{ url_for('listings') }}" class="btn btn-primary">Clear Filters &amp; View All</a>
-    {% elif session.get('uid') %}
-      <a href="{{ url_for('index') }}" class="btn btn-primary">Return to Dashboard</a>
-    {% else %}
-      <a href="{{ url_for('login') }}" class="btn btn-primary">{{ t("login") }} to Post Produce</a>
-    {% endif %}
-  </div>
+<div class="empty-state">
+  <p>There are currently no open crop offerings matching your criteria.</p>
+  {% if query or selected_crop %}
+    <a href="{{ url_for('listings') }}" class="btn btn-primary btn-sm">Clear Filters</a>
+  {% elif session.get('uid') %}
+    <a href="{{ url_for('index') }}" class="btn btn-secondary btn-sm">Return Home</a>
+  {% else %}
+    <a href="{{ url_for('login') }}" class="btn btn-primary btn-sm">{{ t("login") }} to Post Produce</a>
+  {% endif %}
 </div>
 {% endif %}
 
@@ -152,8 +141,10 @@
   function liveFilterListings() {
     var searchInput = document.getElementById('listings_search_input');
     var cropSelect = document.getElementById('listings_crop_select');
-    var q = (searchInput ? searchInput.value : '').trim().toLowerCase();
-    var crop = (cropSelect ? cropSelect.value : '').trim().toLowerCase();
+    var rawQ = searchInput ? searchInput.value : '';
+    var q = rawQ.trim().toLowerCase();
+    var crop = cropSelect ? cropSelect.value : '';
+    var cropLower = crop.trim().toLowerCase();
 
     var rows = document.querySelectorAll('#listings_table_body tr.listing-row');
     var visibleCount = 0;
@@ -164,7 +155,7 @@
       var combined = farmer + ' ' + cropName;
 
       var matchesQuery = !q || combined.indexOf(q) !== -1;
-      var matchesCrop = !crop || cropName === crop;
+      var matchesCrop = !cropLower || cropName === cropLower;
 
       if (matchesQuery && matchesCrop) {
         row.style.display = '';
@@ -176,9 +167,30 @@
 
     var counter = document.getElementById('listings_counter_text');
     if (counter) {
-      counter.innerHTML = 'Showing <strong>' + visibleCount + '</strong> available crop offerings' + 
-        (q ? ' matching "<em>' + q + '</em>"' : '') + 
-        (crop ? ' for <strong>' + crop + '</strong>' : '');
+      while (counter.firstChild) {
+        counter.removeChild(counter.firstChild);
+      }
+      counter.appendChild(document.createTextNode('Showing '));
+      var strongCount = document.createElement('strong');
+      strongCount.textContent = visibleCount;
+      counter.appendChild(strongCount);
+      counter.appendChild(document.createTextNode(' available crop offerings'));
+
+      var trimmedQuery = rawQ.trim();
+      if (trimmedQuery) {
+        counter.appendChild(document.createTextNode(' matching "'));
+        var emQuery = document.createElement('em');
+        emQuery.textContent = trimmedQuery;
+        counter.appendChild(emQuery);
+        counter.appendChild(document.createTextNode('"'));
+      }
+
+      if (crop) {
+        counter.appendChild(document.createTextNode(' for '));
+        var strongCrop = document.createElement('strong');
+        strongCrop.textContent = crop;
+        counter.appendChild(strongCrop);
+      }
     }
 
     var emptyRow = document.getElementById('listings_live_empty_row');
@@ -186,6 +198,25 @@
       emptyRow.style.display = (visibleCount === 0) ? '' : 'none';
     }
   }
-</script>
 
+  function sortListingsByPrice(thEl) {
+    var tbody = document.getElementById('listings_table_body');
+    if (!tbody) return;
+    var current = thEl.getAttribute('aria-sort') || 'none';
+    var dir = (current === 'ascending') ? 'descending' : 'ascending';
+    thEl.setAttribute('aria-sort', dir);
+
+    var rows = Array.prototype.slice.call(tbody.querySelectorAll('tr.listing-row'));
+    rows.sort(function(a, b) {
+      var av = parseFloat(a.getAttribute('data-price') || '0');
+      var bv = parseFloat(b.getAttribute('data-price') || '0');
+      return dir === 'ascending' ? av - bv : bv - av;
+    });
+
+    var emptyRow = document.getElementById('listings_live_empty_row');
+    rows.forEach(function(r) {
+      tbody.insertBefore(r, emptyRow);
+    });
+  }
+</script>
 {% endblock %}

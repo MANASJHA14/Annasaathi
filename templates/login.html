@@ -1,45 +1,66 @@
 {% extends "base.html" %}
 
-{% block title %}{{ t("login") }} - AnnaSaathi{% endblock %}
+{% block title %}{{ t("login") }}{% endblock %}
 
 {% block content %}
-<div style="max-width: 480px; margin: 2rem auto;">
+<div class="auth-card-wrap">
   <div class="card">
-    <div class="card-header">
-      <h2 class="card-title">{{ t("login") }}</h2>
-      <p style="margin: 0.25rem 0 0; font-size: 0.95rem; color: var(--text-muted);">
-        Sign in to manage listings, negotiate deals, and view trust scores
-      </p>
-    </div>
+    <div class="card-body">
+      <h1>{{ t("login") }}</h1>
 
-    <form method="POST" action="{{ url_for('login') }}">
-      <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+      <form method="POST" action="{{ url_for('login') }}">
+        <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
 
-      <div class="form-group">
-        <label for="phone">{{ t("phone") }} (10 digits)</label>
-        <input type="tel" id="phone" name="phone" placeholder="e.g. 9876543210" pattern="[0-9]{10}" required autofocus>
-        <small class="form-text">
-          Demo accounts: Farmer <code>9876543210</code> • Buyer <code>9876543211</code> • Admin <code>9999999999</code>
-        </small>
-      </div>
+        <div class="form-group">
+          <label for="phone">{{ t("phone") }}</label>
+          <input type="tel" id="phone" name="phone" pattern="[0-9]{10}" autocomplete="tel" inputmode="numeric" required autofocus>
+        </div>
 
-      <div class="form-group">
-        <label for="password">{{ t("password") }}</label>
-        <input type="password" id="password" name="password" placeholder="Enter your password" required>
-        <small class="form-text">
-          Demo password: <code>farmer123</code> / <code>buyer123</code> / <code>admin123</code>
-        </small>
-      </div>
+        <div class="form-group">
+          <label for="password">{{ t("password") }}</label>
+          <input type="password" id="password" name="password" autocomplete="current-password" required>
+        </div>
 
-      <div style="margin-top: 1.5rem;">
-        <button type="submit" class="btn btn-primary btn-block" style="padding: 0.8rem;">
+        <button type="submit" class="btn btn-primary btn-block">
           {{ t("login") }}
         </button>
-      </div>
-    </form>
+      </form>
 
-    <div style="text-align: center; font-size: 0.92rem; border-top: 1px solid var(--border); padding: 1.15rem; background: var(--bg-muted);">
-      Don't have an account? <a href="{{ url_for('register') }}" style="color: var(--primary); font-weight: 700;">{{ t("register") }}</a>
+      <div class="auth-switch-line">
+        New here? <a href="{{ url_for('register') }}">{{ t("register") }}</a>
+      </div>
+    </div>
+  </div>
+
+  <div class="account-table-wrap">
+    <div class="account-table-heading">Sample Test Accounts</div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">Role</th>
+            <th scope="col">Phone</th>
+            <th scope="col">Password</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Farmer (किसान)</td>
+            <td><code>9876543210</code></td>
+            <td><code>farmer123</code></td>
+          </tr>
+          <tr>
+            <td>Buyer (व्यापारी)</td>
+            <td><code>9876543211</code></td>
+            <td><code>buyer123</code></td>
+          </tr>
+          <tr>
+            <td>Admin (प्रबंधक)</td>
+            <td><code>9999999999</code></td>
+            <td><code>admin123</code></td>
+          </tr>
+        </tbody>
+      </table>
     </div>
   </div>
 </div>
