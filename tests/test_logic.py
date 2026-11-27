@@ -203,5 +203,20 @@ class Hindi(unittest.TestCase):
         self.assertIn("5", t("vouch", "hi", n=5)); self.assertEqual(t("missing_key", "hi"), "missing_key")
 
 
+class RouteSmoke(unittest.TestCase):
+    """Basic GET-request smoke tests for all public pages."""
+    def setUp(self):
+        import app as flask_app
+        flask_app.app.config["TESTING"] = True
+        flask_app.app.config["WTF_CSRF_ENABLED"] = False
+        self.app = flask_app.app
+        self.client = self.app.test_client()
+
+    def test_public_pages_return_200(self):
+        for url in ["/", "/prices", "/listings", "/dealers", "/login", "/register", "/privacy"]:
+            r = self.client.get(url)
+            self.assertEqual(r.status_code, 200, f"GET {url} returned {r.status_code}")
+
+
 if __name__ == "__main__":
     unittest.main()

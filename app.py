@@ -1,7 +1,7 @@
 """
 app.py - Main Flask Application for AnnaSaathi.
 
-Runs locally for testing and evaluation demo:
+Runs locally via Flask:
     python app.py
 Conventions:
   - Integer whole rupees for all monetary values.
@@ -12,7 +12,7 @@ Conventions:
 import hashlib
 import os
 import sqlite3
-from datetime import datetime, timezone
+from datetime import date as _date, datetime, timezone
 from flask import Flask, abort, flash, g, redirect, render_template, request, session, url_for
 from werkzeug.security import check_password_hash, generate_password_hash
 
@@ -25,7 +25,13 @@ BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 DB_PATH = os.path.join(BASE_DIR, "annasaathi.db")
 
 app = Flask(__name__)
-app.secret_key = os.environ.get("SECRET_KEY", "annasaathi-dev-secret-key-2026")
+_sk = os.environ.get("SECRET_KEY")
+if not _sk:
+    import secrets as _sec
+    _sk = _sec.token_hex(32)
+    print("WARNING: SECRET_KEY env-var not set — using a one-time random key. Sessions will not survive a restart.", flush=True)
+app.secret_key = _sk
+del _sk
 
 # Security and CSRF hooks
 app.before_request(security.check_csrf)
@@ -91,7 +97,7 @@ def listings():
     crops = [r["crop"] for r in crop_rows]
 
     query_sql = (
-        "SELECT l.id, u.name AS farmer_name, l.crop, l.quantity_quintal, l.asking_price_per_quintal, l.expiry_date, l.status "
+        "SELECT l.id, l.farmer_id, u.name AS farmer_name, u.fpo_name, l.crop, l.quantity_quintal, l.asking_price_per_quintal, l.expiry_date, l.status "
         "FROM listings l JOIN users u ON l.farmer_id = u.id "
         "WHERE l.status = 'open'"
     )
@@ -108,10 +114,26 @@ def listings():
 
     query_sql += " ORDER BY l.id DESC"
     rows = conn.execute(query_sql, params).fetchall()
+
+    # Precompute farmer trust scores for open listings
+    deals_for_sc = lg.deals_for_score(conn)
+    idx = ts.build_index(deals_for_sc)
+    farmer_scores = {}
+    for r in rows:
+        fid = r["farmer_id"]
+        if fid not in farmer_scores:
+            ans, rec = lg.responsiveness(conn, fid)
+            disp = lg.disputes_lost(conn, fid)
+            s_info = ts.compute_trust_score(fid, idx, answered_24h=ans, received=rec, disputes_lost=disp)
+            farmer_scores[fid] = round(s_info["score"], 1) if s_info["score"] is not None else None
+
     listings = [
         {
             "id": r["id"],
+            "farmer_id": r["farmer_id"],
             "farmer": r["farmer_name"],
+            "farmer_trust": farmer_scores.get(r["farmer_id"]),
+            "fpo_name": r["fpo_name"],
             "crop": r["crop"],
             "quantity": r["quantity_quintal"],
             "price": r["asking_price_per_quintal"],
@@ -128,22 +150,41 @@ def listings():
     )
 
 
+import csv as _csv
+_dealers_file = os.path.join(BASE_DIR, "data", "dealers.csv")
+with open(_dealers_file, newline="", encoding="utf-8") as _f:
+    _DEALERS_ALL = list(_csv.DictReader(_f))
+_ALL_DISTRICTS = sorted({d["district"] for d in _DEALERS_ALL})
+
+_ALLOWED_CROPS = {"Wheat", "Paddy (Common)", "Mustard", "Potato", "Onion", "Tomato"}
+
 @app.route("/post-listing", methods=["GET", "POST"])
 @security.login_required
 def post_listing():
+    if session.get("role") != "farmer":
+        flash("Only registered farmers can post produce listings.", "error")
+        return redirect(url_for("listings"))
+
+    today = _date.today().isoformat()
     if request.method == "POST":
         crop = request.form.get("crop", "").strip()
+        if crop not in _ALLOWED_CROPS:
+            flash("Please select a valid crop from the list.", "error")
+            return render_template("post_listing.html", form=request.form, today=today)
         try:
             quantity = float(request.form.get("quantity_quintal", 0))
             price = int(request.form.get("asking_price_per_quintal", 0))
         except (ValueError, TypeError):
             flash("Please enter valid positive numbers for quantity and price.", "error")
-            return render_template("post_listing.html")
+            return render_template("post_listing.html", form=request.form, today=today)
 
         expiry_date = request.form.get("expiry_date", "").strip()
-        if not crop or quantity <= 0 or price <= 0 or not expiry_date:
+        if quantity <= 0 or price <= 0 or not expiry_date:
             flash("All fields are required and must have positive values.", "error")
-            return render_template("post_listing.html")
+            return render_template("post_listing.html", form=request.form, today=today)
+        if expiry_date < today:
+            flash("Expiry date cannot be in the past.", "error")
+            return render_template("post_listing.html", form=request.form, today=today)
 
         conn = get_db()
         now_utc = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S")
@@ -156,7 +197,7 @@ def post_listing():
         flash(f"Your produce listing for {crop} has been published successfully!", "success")
         return redirect(url_for("listings"))
 
-    return render_template("post_listing.html")
+    return render_template("post_listing.html", form={}, today=today)
 
 
 @app.route("/listing/<int:listing_id>/contact", methods=["POST"])
@@ -177,33 +218,33 @@ def contact_listing_route(listing_id):
 
     now_utc = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S")
 
-    # Record contact request if not present
-    existing_cr = conn.execute(
-        "SELECT id FROM contact_requests WHERE listing_id = ? AND buyer_id = ?",
-        (listing_id, buyer_id),
-    ).fetchone()
-    if not existing_cr:
-        conn.execute(
-            "INSERT INTO contact_requests (listing_id, buyer_id, created_at) VALUES (?, ?, ?)",
-            (listing_id, buyer_id, now_utc),
-        )
+    try:
+        with lg.tx(conn):
+            existing_cr = conn.execute(
+                "SELECT id FROM contact_requests WHERE listing_id = ? AND buyer_id = ?",
+                (listing_id, buyer_id),
+            ).fetchone()
+            if not existing_cr:
+                conn.execute(
+                    "INSERT INTO contact_requests (listing_id, buyer_id, created_at) VALUES (?, ?, ?)",
+                    (listing_id, buyer_id, now_utc),
+                )
 
-    # Record or get existing deal
-    deal = conn.execute(
-        "SELECT id FROM deals WHERE listing_id = ? AND buyer_id = ?",
-        (listing_id, buyer_id),
-    ).fetchone()
-    if not deal:
-        conn.execute(
-            "INSERT INTO deals (listing_id, farmer_id, buyer_id, status, proposed_value, contacted_at) "
-            "VALUES (?, ?, ?, 'Contacted', ?, ?)",
-            (listing_id, farmer_id, buyer_id, int(listing["asking_price_per_quintal"] * listing["quantity_quintal"]), now_utc),
-        )
-        conn.commit()
-        flash("Contact initiated! A direct negotiation deal has been opened.", "success")
-    else:
-        conn.commit()
-        flash("You already have an active negotiation for this lot.", "info")
+            deal = conn.execute(
+                "SELECT id FROM deals WHERE listing_id = ? AND buyer_id = ?",
+                (listing_id, buyer_id),
+            ).fetchone()
+            if not deal:
+                conn.execute(
+                    "INSERT INTO deals (listing_id, farmer_id, buyer_id, status, proposed_value, contacted_at) "
+                    "VALUES (?, ?, ?, 'Contacted', ?, ?)",
+                    (listing_id, farmer_id, buyer_id, int(listing["asking_price_per_quintal"] * listing["quantity_quintal"]), now_utc),
+                )
+                flash("Contact initiated! A direct negotiation deal has been opened.", "success")
+            else:
+                flash("You already have an active negotiation for this lot.", "info")
+    except Exception:
+        flash("Could not open negotiation. Please try again.", "error")
 
     return redirect(url_for("my_deals"))
 
@@ -227,24 +268,27 @@ def register():
         # Validation
         if role not in ("farmer", "buyer"):
             flash("Invalid account type selected.", "error")
-            return render_template("register.html")
+            return render_template("register.html", form=request.form)
+        if not name or len(name) > 100:
+            flash("Please enter your full name (up to 100 characters).", "error")
+            return render_template("register.html", form=request.form)
         phone = normalize_phone(phone_raw)
         if len(phone) != 10:
             flash("Please enter a valid 10-digit mobile number.", "error")
-            return render_template("register.html")
-        if len(password) < 6:
-            flash("Password must be at least 6 characters long.", "error")
-            return render_template("register.html")
+            return render_template("register.html", form=request.form)
+        if len(password) < 8:
+            flash("Password must be at least 8 characters long.", "error")
+            return render_template("register.html", form=request.form)
         if not consent:
             flash("You must agree to the privacy notice to create an account.", "error")
-            return render_template("register.html")
+            return render_template("register.html", form=request.form)
 
         # After validation, proceed with registration
         conn = get_db()
         existing = conn.execute("SELECT id FROM users WHERE phone = ?", (phone,)).fetchone()
         if existing:
             flash("This phone number is already registered. Please log in.", "error")
-            return redirect(url_for("login"))
+            return render_template("register.html", form=request.form)
 
         now_utc = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S")
         p_hash = generate_password_hash(password)
@@ -262,7 +306,7 @@ def register():
         session["name"] = name
         session["lang"] = "en"
 
-        flash("Welcome to AnnaSaathi! Your account was created successfully.", "success")
+        flash("Account created.", "success")
         return redirect(url_for("index"))
 
     return render_template("register.html")
@@ -297,16 +341,16 @@ def login():
         session["name"] = user["name"]
         session["lang"] = user["lang"] or "en"
 
-        flash(f"Welcome back, {user['name']}!", "success")
+        flash("Signed in.", "success")
         return redirect(url_for("index"))
 
     return render_template("login.html")
 
 
-@app.route("/logout")
+@app.route("/logout", methods=["POST"])
 def logout():
     session.clear()
-    flash("You have been logged out.", "info")
+    flash("Signed out.", "info")
     return redirect(url_for("index"))
 
 
@@ -323,7 +367,7 @@ def delete_account_route():
     try:
         lg.delete_account(conn, uid)
         session.clear()
-        flash("Your account and personal data have been permanently erased under DPDP terms.", "info")
+        flash("Account deleted.", "info")
     except lg.DealError as e:
         flash(str(e), "error")
     return redirect(url_for("index"))
@@ -400,44 +444,46 @@ def prices():
 
 @app.route("/dealers")
 def dealers():
-    """Day 3 — Dealer directory.
-
-    Loads ``data/dealers.csv`` (sample of 40 dealers). Supports optional
-    query parameters:
-    * ``q`` — free-text search applied to ``name``, ``address``, and ``district``.
-    * ``district`` — exact match filter on the ``district`` column.
-    The resulting list of dicts is passed to ``dealers.html`` for rendering.
-    """
-    import csv
-    dealers_file = os.path.join(BASE_DIR, "data", "dealers.csv")
-    dealers = []
-    with open(dealers_file, newline="", encoding="utf-8") as f:
-        reader = csv.DictReader(f)
-        for row in reader:
-            dealers.append(row)
-
-    # Extract ALL distinct districts before filtering (so dropdown always shows all options).
-    all_districts = sorted({d["district"] for d in dealers})
-
-    # Apply search & filter from query string.
+    """Dealer directory. Supports ?q= free-text search and ?district= exact filter."""
     q = request.args.get("q", "").strip()
     selected_district = request.args.get("district", "").strip()
+    result = _DEALERS_ALL
     if q:
         q_lower = q.lower()
-        dealers = [
-            d for d in dealers
+        result = [
+            d for d in result
             if q_lower in d["name"].lower()
             or q_lower in d.get("address", "").lower()
             or q_lower in d.get("district", "").lower()
         ]
     if selected_district:
-        dealers = [d for d in dealers if d["district"].lower() == selected_district.lower()]
+        result = [d for d in result if d["district"].lower() == selected_district.lower()]
 
-    districts = all_districts
+    conn = get_db()
+    notice_rows = conn.execute(
+        "SELECT dealer_id, "
+        "COUNT(*) AS total_notices, "
+        "SUM(CASE WHEN status IN ('open', 'unresolved') THEN 1 ELSE 0 END) AS active_notices "
+        "FROM quality_notices WHERE dealer_id IS NOT NULL GROUP BY dealer_id"
+    ).fetchall()
+    notice_map = {r["dealer_id"]: {"total": r["total_notices"], "active": r["active_notices"]} for r in notice_rows}
+
+    dealers_enriched = []
+    for d in result:
+        did = int(d.get("id", 0)) if d.get("id") else 0
+        stats = notice_map.get(did, {"total": 0, "active": 0})
+        dealer_trust = max(20, 100 - (stats["active"] * 20) - ((stats["total"] - stats["active"]) * 5))
+        dealers_enriched.append({
+            **d,
+            "agri_trust_score": dealer_trust,
+            "total_notices": stats["total"],
+            "active_notices": stats["active"]
+        })
+
     return render_template(
         "dealers.html",
-        dealers=dealers,
-        districts=districts,
+        dealers=dealers_enriched,
+        districts=_ALL_DISTRICTS,
         query=q,
         selected_district=selected_district,
     )
@@ -450,13 +496,28 @@ def my_deals():
     conn = get_db()
     lg.sweep_expired(conn)
     rows = conn.execute(
-        "SELECT d.id, d.status, d.proposed_value, d.proposed_by, d.agreed_value, u_f.name AS farmer, u_b.name AS buyer "
+        "SELECT d.id, d.status, d.proposed_value, d.proposed_by, d.agreed_value, "
+        "d.farmer_id, d.buyer_id, u_f.name AS farmer, u_f.phone AS farmer_phone, "
+        "u_b.name AS buyer, u_b.phone AS buyer_phone, l.crop, l.quantity_quintal "
         "FROM deals d "
         "JOIN users u_f ON d.farmer_id = u_f.id "
         "JOIN users u_b ON d.buyer_id = u_b.id "
+        "JOIN listings l ON d.listing_id = l.id "
         "WHERE d.farmer_id = ? OR d.buyer_id = ? ORDER BY d.id DESC",
         (uid, uid),
     ).fetchall()
+
+    deals_for_sc = lg.deals_for_score(conn)
+    idx = ts.build_index(deals_for_sc)
+    user_scores = {}
+    for r in rows:
+        for u_id in (r["farmer_id"], r["buyer_id"]):
+            if u_id not in user_scores:
+                ans, rec = lg.responsiveness(conn, u_id)
+                disp = lg.disputes_lost(conn, u_id)
+                s_info = ts.compute_trust_score(u_id, idx, answered_24h=ans, received=rec, disputes_lost=disp)
+                user_scores[u_id] = round(s_info["score"], 1) if s_info["score"] is not None else None
+
     deals = [
         {
             "id": r["id"],
@@ -464,8 +525,16 @@ def my_deals():
             "proposed": r["proposed_value"],
             "proposed_by": r["proposed_by"],
             "agreed": r["agreed_value"],
+            "farmer_id": r["farmer_id"],
+            "buyer_id": r["buyer_id"],
             "farmer": r["farmer"],
+            "farmer_trust": user_scores.get(r["farmer_id"]),
             "buyer": r["buyer"],
+            "buyer_trust": user_scores.get(r["buyer_id"]),
+            "farmer_phone": r["farmer_phone"] if r["status"] == "Confirmed" else None,
+            "buyer_phone": r["buyer_phone"] if r["status"] == "Confirmed" else None,
+            "crop": r["crop"],
+            "quantity": r["quantity_quintal"],
         }
         for r in rows
     ]
@@ -497,7 +566,29 @@ def propose_deal_route(deal_id):
 def accept_deal_route(deal_id):
     conn = get_db()
     try:
-        agreed = lg.accept_deal(conn, deal_id, session["uid"])
+        deal_info = conn.execute(
+            "SELECT d.listing_id, l.crop, l.quantity_quintal "
+            "FROM deals d LEFT JOIN listings l ON d.listing_id = l.id WHERE d.id = ?",
+            (deal_id,),
+        ).fetchone()
+
+        quantity = float(deal_info["quantity_quintal"]) if deal_info and deal_info["quantity_quintal"] else None
+        mandi_modal = None
+        if deal_info and deal_info["crop"]:
+            m_row = conn.execute(
+                "SELECT modal_price FROM mandi_prices WHERE commodity LIKE ? ORDER BY date DESC LIMIT 1",
+                (f"%{deal_info['crop']}%",),
+            ).fetchone()
+            if m_row and m_row["modal_price"]:
+                mandi_modal = float(m_row["modal_price"])
+
+        agreed = lg.accept_deal(
+            conn,
+            deal_id,
+            session["uid"],
+            quantity_quintal=quantity,
+            mandi_modal=mandi_modal,
+        )
         flash(f"Deal Confirmed! Agreed price: ₹{agreed}.", "success")
     except lg.DealError as e:
         flash(str(e), "error")
@@ -505,12 +596,10 @@ def accept_deal_route(deal_id):
 
 
 @app.route("/report-input", methods=["GET", "POST"])
+@security.login_required
 def report_input():
     conn = get_db()
     if request.method == "POST":
-        if "uid" not in session:
-            flash("Please log in to submit a quality complaint.", "error")
-            return redirect(url_for("login"))
 
         dealer_id_raw = request.form.get("dealer_id")
         dealer_name_free = request.form.get("dealer_name_free", "").strip() or None
@@ -560,6 +649,15 @@ def view_notice(notice_id):
     if not notice:
         flash("Quality notice not found.", "error")
         return redirect(url_for("dealers"))
+
+    token = request.args.get("token", "").strip()
+    has_valid_token = token and notice["token"] == token and lg.token_valid(notice)
+
+    uid = session.get("uid")
+    role = session.get("role")
+    if uid != notice["farmer_id"] and role != "admin" and not has_valid_token:
+        flash("You do not have permission to view this notice.", "error")
+        return redirect(url_for("index"))
 
     farmer = conn.execute("SELECT name FROM users WHERE id = ?", (notice["farmer_id"],)).fetchone()
     farmer_name = farmer["name"] if farmer else f"Farmer #{notice['farmer_id']}"
@@ -656,6 +754,27 @@ def admin_fast_forward():
     return redirect(url_for("admin_queue"))
 
 
+@app.route("/admin/notice/<int:notice_id>/status", methods=["POST"])
+@security.role_required("admin")
+def admin_update_notice_status(notice_id):
+    new_status = request.form.get("status", "").strip()
+    if new_status not in ("closed", "responded", "open", "unresolved"):
+        flash("Invalid status update.", "error")
+        return redirect(url_for("admin_queue"))
+
+    conn = get_db()
+    notice = conn.execute("SELECT id FROM quality_notices WHERE id = ?", (notice_id,)).fetchone()
+    if not notice:
+        flash("Notice not found.", "error")
+        return redirect(url_for("admin_queue"))
+
+    conn.execute("UPDATE quality_notices SET status = ? WHERE id = ?", (new_status, notice_id))
+    lg.audit(conn, f"admin:{session['uid']}", "update_notice_status", "quality_notice", notice_id, f"status={new_status}")
+    conn.commit()
+    flash(f"Notice AS-QN-{notice_id} marked as {new_status}.", "success")
+    return redirect(url_for("admin_queue"))
+
+
 # -----------------------------------------------------------------------------
 # Error Handlers
 # -----------------------------------------------------------------------------
@@ -680,5 +799,5 @@ def server_error(e):
 
 
 if __name__ == "__main__":
-    app.run(debug=True, host="127.0.0.1", port=5000)
+    app.run(debug=os.environ.get("FLASK_DEBUG", "1") == "1", host="127.0.0.1", port=5000)
 

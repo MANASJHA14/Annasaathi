@@ -3,7 +3,7 @@ AnnaSaathi - small Flask security helpers (no extra packages): session login gua
 
 Wire-up in app.py
     from security import csrf_token, check_csrf, login_required, role_required
-    app.secret_key = os.environ["SECRET_KEY"]                 # never hard-code; debug=False when the demo is on a network
+    app.secret_key = os.environ["SECRET_KEY"]                 # never hard-code; debug=False in production
     app.before_request(check_csrf)
     app.jinja_env.globals["csrf_token"] = csrf_token
   every POST form:  <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
@@ -41,6 +41,8 @@ def role_required(*roles):
     def deco(f):
         @wraps(f)
         def wrapper(*a, **kw):
+            if "uid" not in session:
+                return redirect("/login")
             if session.get("role") not in roles:
                 abort(403)
             return f(*a, **kw)

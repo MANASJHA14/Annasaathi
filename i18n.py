@@ -1,9 +1,9 @@
 """
 AnnaSaathi - English / Hindi UI strings. Server-side toggle: GET /lang/hi stores session["lang"]="hi" (and users.lang when logged in);
 templates call t("key") which uses the session language and falls back to English, so a missing Hindi string never breaks a page.
-Use the Noto Sans Devanagari font (a local .woff2 file in static/, no CDN) so the demo works offline.
+Uses Noto Sans Devanagari fallback in CSS for Hindi rendering.
 Farmer-friendly labels replace technical names everywhere in the UI ("Sell now / Wait", not "Sell-vs-Hold").
-Have a Hindi speaker review these strings before the demo.
+Verify Hindi strings against domain terminology.
 """
 STR = {
     "en": {

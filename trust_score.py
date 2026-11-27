@@ -1,7 +1,7 @@
 """
-AnnaSaathi - AgriTrust Score v2  ("one counterparty = one vote")
+AnnaSaathi - AgriTrust Score ("one counterparty = one vote")
 
-ONE module used by BOTH the Flask app and trust_simulation.py, so the score you demo is the score you evaluate.
+ONE module used by BOTH the Flask app and trust_simulation.py, ensuring consistent scoring across the application.
 
 Idea (plain words)
   * Every deal with a person counts, at full value-weight, inside THAT person's vote about you.
@@ -35,7 +35,7 @@ Run self-tests:  python3 trust_score.py
 import math
 from collections import defaultdict
 
-# ---- parameters (prototype choices; tune later on real data) ----
+# Scoring parameters
 FLOOR = 1000.0          # deals below this are allowed but never scored
 PRIOR_VOTERS = 4.0      # neutral prior, worth this many voters (prior mean 0.5)
 K0 = 3.0                # other partners a voucher needs for full weight

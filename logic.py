@@ -3,8 +3,8 @@ AnnaSaathi - deal, notice, upload and safety logic on SQLite. NO Flask in this f
 (python3 -m unittest tests.test_logic).
 
 Conventions
-  * money = INTEGER rupees; timestamps = UTC ISO text; every function takes an optional `now` so tests and the demo
-    fast-forward control can move the clock.
+  * money = INTEGER rupees; timestamps = UTC ISO text; every function takes an optional `now` so tests and
+    the admin fast-forward control can move the clock.
   * connect() returns a connection in autocommit mode; multi-step changes run inside tx() (BEGIN IMMEDIATE ... COMMIT),
     so a double click or two browsers cannot both win.
   * sweep_expired() must run before ANY read that shows deal status, a score, or the Admin queue (there is no scheduler).
@@ -20,12 +20,12 @@ from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
 import trust_score as ts
 
-DEAL_WINDOW_DAYS = 7          # prototype choice; a real rural deployment would want longer + reminders (see limitations)
+DEAL_WINDOW_DAYS = 7          # confirmation window in days before a deal expires
 NOTICE_WINDOW_HOURS = 48      # app courtesy window for the dealer, NOT a legal requirement
 TOKEN_DAYS = 7                # dealer reply link lifetime
 RATE_LIMIT, RATE_WINDOW_S = 5, 300     # 5 attempts per 5 minutes per key
 MAX_UPLOAD_BYTES = 5 * 1024 * 1024
-OFFSET = timedelta(0)         # demo fast-forward (single-process demo only)
+OFFSET = timedelta(0)         # simulated clock offset for admin time-advancement
 
 
 class DealError(Exception): pass
@@ -46,7 +46,7 @@ def parse(s):
 
 
 def fast_forward(hours):
-    """Demo only: move the app clock forward (Admin button)."""
+    """Advance the application clock offset by the given number of hours."""
     global OFFSET
     OFFSET += timedelta(hours=hours)
 
@@ -184,6 +184,7 @@ def token_valid(notice, now=None):
 # ------------------------------------------------------------------ rate limit (login, notices)
 def too_many_attempts(conn, key, now=None):
     since = iso((now or now_()) - timedelta(seconds=RATE_WINDOW_S))
+    conn.execute("DELETE FROM attempts WHERE at < ?", (since,))
     return conn.execute("SELECT COUNT(*) FROM attempts WHERE key=? AND at>=?", (key, since)).fetchone()[0] >= RATE_LIMIT
 
 
