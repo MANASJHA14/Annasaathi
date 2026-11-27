@@ -1,6 +1,9 @@
 # AnnaSaathi (भरोसेमंद सौदा, सही दाम)
 
-> A Moderated Trust Layer for Informal Farmgate Trade
+> A Moderated Trust Layer for Informal Farmgate Trade  
+
+
+> *Built as a B.Tech 3rd Semester Mini Project.*
 
 ---
 
@@ -29,7 +32,7 @@ In India, small farmers often sell their crops and buy inputs through **informal
 
 ## ✅ Features
 
-### 1. AgriTrust Score (v2)
+### 1. AgriTrust Score
 Weighted, Bayesian reputation score (0–100) for every dealer and farmer on the platform.
 - Each deal is weighted by agreed value: `w = log₁₀(agreed_value + 1)`
 - Voucher credibility scales with how many unique people they've dealt with
@@ -85,7 +88,7 @@ Weighted, Bayesian reputation score (0–100) for every dealer and farmer on the
 | Frontend | HTML5, Jinja2, CSS3, vanilla JS |
 | Security | Werkzeug hashing, CSRF tokens, parameterized queries |
 | i18n | Custom key-map (`i18n.py`) — Hindi + English |
-| Testing | Python `unittest` — 21 tests, all passing |
+| Testing | Python `unittest` — 22 tests, all passing |
 
 ---
 
@@ -134,7 +137,7 @@ Seeded automatically by `seed.py`:
 
 ```bash
 python -m unittest discover tests
-# Expected: Ran 21 tests in ~1s — OK
+# Expected: Ran 22 tests in ~1s — OK
 ```
 
 Tests cover: trust score edge cases, price fetch, trend rule, deal state transitions, security, i18n, and report validation.
@@ -147,7 +150,7 @@ Tests cover: trust score edge cases, price fetch, trend rule, deal state transit
 Annasaathi/
 ├── app.py              # Main Flask application & routing
 ├── logic.py            # Core business rules (pricing, trend heuristics, sweeps)
-├── trust_score.py      # AgriTrust Score v2 computation algorithm
+├── trust_score.py      # AgriTrust Score computation algorithm
 ├── security.py         # Session management, authentication, CSRF guards
 ├── i18n.py             # Server-side bilingual translation mapping
 ├── seed.py             # Database initialization & sample data loader
@@ -160,7 +163,7 @@ Annasaathi/
 │   ├── shelf_life.csv      # Crop shelf-life & perishability limits
 │   └── dealers.csv         # Directory of verified local input dealers
 ├── templates/          # Jinja2 HTML views (Hindi & English supported)
-├── static/             # Static assets (CSS styles & theme script)
+├── static/             # Static assets (unified CSS stylesheet)
 ├── tests/              # Automated unit tests (unittest)
 └── uploads/            # Evidence image storage (secured with .gitkeep)
 ```
