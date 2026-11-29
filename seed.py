@@ -91,7 +91,7 @@ def seed_demo_deals_and_listings(conn):
 
     # Produce listings (separate listings for each deal to respect UNIQUE(listing_id, buyer_id))
     listings = [
-        (1, 1, 'Wheat', 25.0, 2400, '2026-11-30', 'open'),
+        (1, 1, 'Wheat', 25.0, 2400, '2026-12-28', 'open'),
         (2, 1, 'Wheat', 10.0, 2400, '2026-10-15', 'closed'),
         (3, 1, 'Wheat', 8.0, 2400, '2026-10-18', 'closed'),
         (4, 1, 'Wheat', 12.0, 2400, '2026-10-20', 'expired'),
@@ -100,9 +100,13 @@ def seed_demo_deals_and_listings(conn):
         (7, 203, 'Paddy (Common)', 18.0, 2250, '2026-10-15', 'closed'),
         (8, 204, 'Paddy (Common)', 22.0, 2250, '2026-10-15', 'closed'),
         (9, 205, 'Potato', 30.0, 1400, '2026-10-15', 'closed'),
-        (10, 201, 'Mustard', 15.0, 5200, '2026-11-25', 'open'),
+        (10, 201, 'Mustard', 15.0, 5200, '2026-12-22', 'open'),
         (11, 206, 'Wheat', 10.0, 2400, '2026-10-15', 'closed'),
         (12, 207, 'Wheat', 10.0, 2400, '2026-10-15', 'closed'),
+        (13, 1, 'Mustard', 18.0, 5400, '2026-12-25', 'open'),
+        (14, 1, 'Potato', 35.0, 1450, '2026-12-26', 'open'),
+        (15, 201, 'Onion', 20.0, 2200, '2026-12-24', 'open'),
+        (16, 202, 'Paddy (Common)', 28.0, 2320, '2026-12-30', 'open'),
     ]
     conn.executemany(
         """INSERT OR REPLACE INTO listings (id, farmer_id, crop, quantity_quintal, asking_price_per_quintal, expiry_date, status)
@@ -114,26 +118,30 @@ def seed_demo_deals_and_listings(conn):
     # Farmer 1 has deals with B1 (20k, 5k), B2 (8k), B3 (12k Expired, blamed on farmer)
     # B1 has 4 other partners (weight 1.0); B2 has 1 other partner (weight 0.33); B3 has 2 other partners (weight 0.67)
     deals_data = [
-        # (id, listing_id, farmer_id, buyer_id, status, proposed_value, agreed_value, contacted_at, confirmed_at, blame)
-        (1, 1, 1, 101, "Confirmed", 20000, 20000, "2026-10-01T10:00:00", "2026-10-02T10:00:00", None),
-        (2, 2, 1, 102, "Confirmed", 8000, 8000, "2026-10-03T10:00:00", "2026-10-04T10:00:00", None),
-        (3, 3, 1, 101, "Confirmed", 5000, 5000, "2026-10-05T10:00:00", "2026-10-06T10:00:00", None),
-        (4, 4, 1, 103, "Expired", 12000, None, "2026-10-07T10:00:00", None, "farmer"),
+        # (id, listing_id, farmer_id, buyer_id, status, proposed_value, proposed_by, proposed_at, agreed_value, contacted_at, confirmed_at, blame, flagged, flag_reason)
+        (1, 1, 1, 101, "Confirmed", 20000, 101, "2026-10-01T12:00:00", 20000, "2026-10-01T10:00:00", "2026-10-02T10:00:00", None, 0, None),
+        (2, 2, 1, 102, "Confirmed", 8000, 102, "2026-10-03T12:00:00", 8000, "2026-10-03T10:00:00", "2026-10-04T10:00:00", None, 0, None),
+        (3, 3, 1, 101, "Confirmed", 5000, 101, "2026-10-05T12:00:00", 5000, "2026-10-05T10:00:00", "2026-10-06T10:00:00", None, 0, None),
+        (4, 4, 1, 103, "Expired", 12000, 103, "2026-10-07T12:00:00", None, "2026-10-07T10:00:00", None, "farmer", 1, "expired"),
         # B1 other partners (farmers 201..204)
-        (5, 5, 201, 101, "Confirmed", 5000, 5000, "2026-10-01T10:00:00", "2026-10-02T10:00:00", None),
-        (6, 6, 202, 101, "Confirmed", 5000, 5000, "2026-10-01T10:00:00", "2026-10-02T10:00:00", None),
-        (7, 7, 203, 101, "Confirmed", 5000, 5000, "2026-10-01T10:00:00", "2026-10-02T10:00:00", None),
-        (8, 8, 204, 101, "Confirmed", 5000, 5000, "2026-10-01T10:00:00", "2026-10-02T10:00:00", None),
+        (5, 5, 201, 101, "Confirmed", 5000, 101, "2026-10-01T12:00:00", 5000, "2026-10-01T10:00:00", "2026-10-02T10:00:00", None, 0, None),
+        (6, 6, 202, 101, "Confirmed", 5000, 101, "2026-10-01T12:00:00", 5000, "2026-10-01T10:00:00", "2026-10-02T10:00:00", None, 0, None),
+        (7, 7, 203, 101, "Confirmed", 5000, 101, "2026-10-01T12:00:00", 5000, "2026-10-01T10:00:00", "2026-10-02T10:00:00", None, 0, None),
+        (8, 8, 204, 101, "Confirmed", 5000, 101, "2026-10-01T12:00:00", 5000, "2026-10-01T10:00:00", "2026-10-02T10:00:00", None, 0, None),
         # B2 other partner (farmer 205)
-        (9, 9, 205, 102, "Confirmed", 5000, 5000, "2026-10-01T10:00:00", "2026-10-02T10:00:00", None),
+        (9, 9, 205, 102, "Confirmed", 5000, 102, "2026-10-01T12:00:00", 5000, "2026-10-01T10:00:00", "2026-10-02T10:00:00", None, 0, None),
         # B3 other partners (farmers 206..207)
-        (10, 11, 206, 103, "Confirmed", 5000, 5000, "2026-10-01T10:00:00", "2026-10-02T10:00:00", None),
-        (11, 12, 207, 103, "Confirmed", 5000, 5000, "2026-10-01T10:00:00", "2026-10-02T10:00:00", None),
+        (10, 11, 206, 103, "Confirmed", 5000, 103, "2026-10-01T12:00:00", 5000, "2026-10-01T10:00:00", "2026-10-02T10:00:00", None, 0, None),
+        (11, 12, 207, 103, "Confirmed", 5000, 103, "2026-10-01T12:00:00", 5000, "2026-10-01T10:00:00", "2026-10-02T10:00:00", None, 0, None),
+        # Active Proposed deals (for Accept / Counter negotiation UI & Admin outlier queue)
+        (12, 13, 1, 102, "Proposed", 95400, 102, now_utc, None, now_utc, None, None, 0, None),
+        (13, 14, 1, 101, "Proposed", 50750, 1, now_utc, None, now_utc, None, None, 0, None),
+        (14, 15, 201, 103, "Proposed", 115000, 103, now_utc, None, now_utc, None, None, 1, "price_outlier"),
     ]
 
     conn.executemany(
-        """INSERT OR REPLACE INTO deals (id, listing_id, farmer_id, buyer_id, status, proposed_value, agreed_value, contacted_at, confirmed_at, blame)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+        """INSERT OR REPLACE INTO deals (id, listing_id, farmer_id, buyer_id, status, proposed_value, proposed_by, proposed_at, agreed_value, contacted_at, confirmed_at, blame, flagged, flag_reason)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
         deals_data
     )
 
@@ -159,16 +167,49 @@ def seed_demo_deals_and_listings(conn):
         contact_reqs
     )
 
-    # Sample bad input notice ready for demo (open status with 48h timer)
-    conn.execute(
+    # Sample quality notices across open, responded, and unresolved states
+    notices_data = [
+        (
+            1, 1, 1, None, 'Bharat Crop Care Ltd', 'Chlorpyrifos 20% EC', 'INV-2026-8812', 'B-9042',
+            'uploads/sample_evidence.jpg', '4a5e1e53b6a9e3d74c8f2b1a0e9c8d7e6f5a4b3c2d1e0f112233445566778899',
+            'demo-token-sharma-agro-123', '2026-11-28T10:00:00', '2026-11-26T10:00:00',
+            None, None, None, 'open'
+        ),
+        (
+            2, 201, 2, None, 'UPL Agrochemicals', 'Saaf Fungicide 500g', 'INV-2026-7410', 'UPL-441',
+            'uploads/sample_evidence_2.jpg', '9b1c2d3e4f5a6b7c8d9e0f1a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d7e8f9a0b1c',
+            'demo-token-kisan-beej-456', '2026-11-24T10:00:00', '2026-11-22T10:00:00',
+            'Replacement batch issued against invoice; manufacturer lab check initiated.', 'dealer_link', '2026-11-23T11:30:00', 'responded'
+        ),
+        (
+            3, 202, 3, None, 'Mahyco Seeds', 'Hybrid Cotton Seed Packet', 'INV-2026-6305', 'MH-209',
+            'uploads/sample_evidence_3.jpg', '7e8f9a0b1c2d3e4f5a6b7c8d9e0f1a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d7e8f',
+            'demo-token-mahyco-789', '2026-11-22T10:00:00', '2026-11-20T10:00:00',
+            None, None, None, 'unresolved'
+        ),
+    ]
+    conn.executemany(
         """INSERT OR REPLACE INTO quality_notices
-           (id, farmer_id, dealer_id, dealer_name_free, manufacturer, product, invoice_no, batch_no, evidence_path, evidence_sha256, token, token_expires_at, created_at, status)
-           VALUES
-           (1, 1, 1, NULL, 'Bharat Crop Care Ltd', 'Chlorpyrifos 20% EC', 'INV-2026-8812', 'B-9042', 'uploads/sample_evidence.jpg', '4a5e1e53b6a9e3d74c8f2b1a0e9c8d7e6f5a4b3c2d1e0f', 'demo-token-sharma-agro-123', '2026-11-01T10:00:00', '2026-10-19T10:00:00', 'open')"""
+           (id, farmer_id, dealer_id, dealer_name_free, manufacturer, product, invoice_no, batch_no,
+            evidence_path, evidence_sha256, token, token_expires_at, created_at,
+            dealer_response, response_source, responded_at, status)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+        notices_data
+    )
+
+    # Sample audit log entries for Admin Moderation view
+    audit_rows = [
+        (1, 'system', 'flag_price_outlier', 'deal', 14, 'Proposed value outside 0.4x-2.5x mandi modal band', '2026-11-27T09:15:00'),
+        (2, 'admin:999', 'mark_notice_unresolved', 'quality_notice', 3, '48-hour dealer response window elapsed without reply', '2026-11-22T10:05:00'),
+    ]
+    conn.executemany(
+        """INSERT OR REPLACE INTO admin_actions (id, actor, action, target_type, target_id, note, at)
+           VALUES (?, ?, ?, ?, ?, ?, ?)""",
+        audit_rows
     )
 
     conn.commit()
-    print("[*] Seeded worked-example deal history (yields 62.9) and sample quality notice.")
+    print("[*] Seeded worked-example deal history (yields 62.9), active deals, quality notices, and audit logs.")
 
 
 def main():
