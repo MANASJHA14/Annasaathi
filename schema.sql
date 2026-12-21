@@ -46,6 +46,7 @@ CREATE TABLE IF NOT EXISTS deals (
   proposed_by INTEGER REFERENCES users(id),
   proposed_at TEXT,
   agreed_value INTEGER,                                -- set only when the other side accepts (status Confirmed)
+  window_days INTEGER NOT NULL DEFAULT 7 CHECK (window_days BETWEEN 1 AND 7),
   contacted_at TEXT NOT NULL,
   confirmed_at TEXT,
   expired_at TEXT,
@@ -114,8 +115,4 @@ CREATE TABLE IF NOT EXISTS msp (
 CREATE TABLE IF NOT EXISTS shelf_life (commodity TEXT PRIMARY KEY, shelf_life_days INTEGER NOT NULL, source TEXT);
 CREATE TABLE IF NOT EXISTS dealers (                   -- hand-compiled SAMPLE of publicly available business contacts; dealers are not users
   id INTEGER PRIMARY KEY, name TEXT NOT NULL, district TEXT, address TEXT, phone TEXT, source TEXT, last_updated TEXT
-);
-CREATE TABLE IF NOT EXISTS outlook (                   -- written by eval_price.py --export-outlook; shown only where reliable = 1
-  market TEXT, commodity TEXT, asof TEXT, model TEXT, expected_change_pct REAL, test_mae_pct REAL, naive_mae_pct REAL, reliable INTEGER,
-  PRIMARY KEY (market, commodity)
 );
