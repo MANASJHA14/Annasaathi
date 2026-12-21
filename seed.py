@@ -8,7 +8,7 @@ and loads the worked-example deal history (yields score 62.9 for Farmer 1).
 import csv
 import os
 import sqlite3
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from werkzeug.security import generate_password_hash
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -61,8 +61,8 @@ def seed_demo_accounts(conn):
 
     users = [
         # (id, role, name, phone, password_hash, fpo_name, consent_at, created_at)
-        (1, "farmer", "Ramesh Kumar (Farmer)", "9876543210", p_farmer, "Ghaziabad FPO", now_utc, now_utc),
-        (101, "buyer", "Suresh Traders (Buyer)", "9876543211", p_buyer, None, now_utc, now_utc),
+        (1, "farmer", "Ramesh Kumar", "9876543210", p_farmer, "Ghaziabad FPO", now_utc, now_utc),
+        (101, "buyer", "Suresh Traders", "9876543211", p_buyer, None, now_utc, now_utc),
         (102, "buyer", "Kisan Mandi Traders", "9876543212", p_buyer, None, now_utc, now_utc),
         (103, "buyer", "Agro Corp Ltd", "9876543213", p_buyer, None, now_utc, now_utc),
         (999, "admin", "System Administrator", "9999999999", p_admin, None, now_utc, now_utc),
@@ -86,27 +86,33 @@ def seed_demo_accounts(conn):
 
 
 def seed_demo_deals_and_listings(conn):
-    now_utc = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S")
+    now_dt = datetime.now(timezone.utc)
+    now_utc = now_dt.strftime("%Y-%m-%dT%H:%M:%S")
     p_buyer = generate_password_hash("buyer123")
+    exp_5 = (now_dt + timedelta(days=5)).strftime("%Y-%m-%d")
+    exp_6 = (now_dt + timedelta(days=6)).strftime("%Y-%m-%d")
+    exp_8 = (now_dt + timedelta(days=8)).strftime("%Y-%m-%d")
+    exp_10 = (now_dt + timedelta(days=10)).strftime("%Y-%m-%d")
 
-    # Produce listings (separate listings for each deal to respect UNIQUE(listing_id, buyer_id))
+    # Produce listings (quantities matched to realistic mandi/MSP per-quintal rates)
     listings = [
-        (1, 1, 'Wheat', 25.0, 2400, '2026-12-28', 'open'),
-        (2, 1, 'Wheat', 10.0, 2400, '2026-10-15', 'closed'),
-        (3, 1, 'Wheat', 8.0, 2400, '2026-10-18', 'closed'),
-        (4, 1, 'Wheat', 12.0, 2400, '2026-10-20', 'expired'),
-        (5, 201, 'Paddy (Common)', 15.0, 2250, '2026-10-15', 'closed'),
-        (6, 202, 'Paddy (Common)', 20.0, 2250, '2026-10-15', 'closed'),
-        (7, 203, 'Paddy (Common)', 18.0, 2250, '2026-10-15', 'closed'),
-        (8, 204, 'Paddy (Common)', 22.0, 2250, '2026-10-15', 'closed'),
-        (9, 205, 'Potato', 30.0, 1400, '2026-10-15', 'closed'),
-        (10, 201, 'Mustard', 15.0, 5200, '2026-12-22', 'open'),
-        (11, 206, 'Wheat', 10.0, 2400, '2026-10-15', 'closed'),
-        (12, 207, 'Wheat', 10.0, 2400, '2026-10-15', 'closed'),
-        (13, 1, 'Mustard', 18.0, 5400, '2026-12-25', 'open'),
-        (14, 1, 'Potato', 35.0, 1450, '2026-12-26', 'open'),
-        (15, 201, 'Onion', 20.0, 2200, '2026-12-24', 'open'),
-        (16, 202, 'Paddy (Common)', 28.0, 2320, '2026-12-30', 'open'),
+        (1, 1, 'Wheat', 8.0, 2400, '2026-10-15', 'closed'),
+        (2, 1, 'Wheat', 3.5, 2400, '2026-10-15', 'closed'),
+        (3, 1, 'Wheat', 2.0, 2400, '2026-10-18', 'closed'),
+        (4, 1, 'Wheat', 5.0, 2400, '2026-10-20', 'expired'),
+        (5, 201, 'Paddy (Common)', 2.2, 2250, '2026-10-15', 'closed'),
+        (6, 202, 'Paddy (Common)', 2.2, 2250, '2026-10-15', 'closed'),
+        (7, 203, 'Paddy (Common)', 2.2, 2250, '2026-10-15', 'closed'),
+        (8, 204, 'Paddy (Common)', 2.2, 2250, '2026-10-15', 'closed'),
+        (9, 205, 'Potato', 3.5, 1400, '2026-10-15', 'closed'),
+        (10, 201, 'Mustard', 15.0, 5200, exp_5, 'open'),
+        (11, 206, 'Wheat', 2.0, 2400, '2026-10-15', 'closed'),
+        (12, 207, 'Wheat', 2.0, 2400, '2026-10-15', 'closed'),
+        (13, 1, 'Mustard', 18.0, 5400, exp_6, 'open'),
+        (14, 1, 'Potato', 35.0, 1450, exp_8, 'open'),
+        (15, 201, 'Onion', 20.0, 2200, exp_5, 'open'),
+        (16, 202, 'Paddy (Common)', 28.0, 2320, exp_10, 'open'),
+        (17, 1, 'Wheat', 25.0, 2400, exp_8, 'open'),
     ]
     conn.executemany(
         """INSERT OR REPLACE INTO listings (id, farmer_id, crop, quantity_quintal, asking_price_per_quintal, expiry_date, status)
@@ -148,11 +154,20 @@ def seed_demo_deals_and_listings(conn):
     # Responsiveness for Farmer 1: 10 contact requests from buyers 101..110
     # 8 answered within 24h, 2 delayed -> R = 0.8
     # Score = 70 * C (0.5556) + 30 * R (0.8) = 62.9
-    for b in range(104, 111):
+    extra_buyers = [
+        (104, "Anil Agro Traders"),
+        (105, "Gupta Grain House"),
+        (106, "Verma Krishi Kendra"),
+        (107, "Patel Mandi Buyers"),
+        (108, "Kisan Seva Kendra"),
+        (109, "Chaudhary Traders"),
+        (110, "Shree Ram Agro"),
+    ]
+    for b, b_name in extra_buyers:
         conn.execute(
             """INSERT OR REPLACE INTO users (id, role, name, phone, password_hash, consent_at, created_at)
                VALUES (?, 'buyer', ?, ?, ?, ?, ?)""",
-            (b, f"Trader {b}", f"9876543{b:03d}", p_buyer, now_utc, now_utc)
+            (b, b_name, f"9876543{b:03d}", p_buyer, now_utc, now_utc)
         )
 
     contact_reqs = []
@@ -168,11 +183,13 @@ def seed_demo_deals_and_listings(conn):
     )
 
     # Sample quality notices across open, responded, and unresolved states
+    now_dt = datetime.now(timezone.utc)
+    notice1_exp = (now_dt + timedelta(hours=48)).strftime("%Y-%m-%dT%H:%M:%S")
     notices_data = [
         (
             1, 1, 1, None, 'Bharat Crop Care Ltd', 'Chlorpyrifos 20% EC', 'INV-2026-8812', 'B-9042',
-            'uploads/sample_evidence.jpg', '4a5e1e53b6a9e3d74c8f2b1a0e9c8d7e6f5a4b3c2d1e0f112233445566778899',
-            'demo-token-sharma-agro-123', '2026-11-28T10:00:00', '2026-11-26T10:00:00',
+            'text_evidence', '4a5e1e53b6a9e3d74c8f2b1a0e9c8d7e6f5a4b3c2d1e0f112233445566778899',
+            'demo-token-sharma-agro-123', notice1_exp, now_utc,
             None, None, None, 'open'
         ),
         (
