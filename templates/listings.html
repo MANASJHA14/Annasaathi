@@ -5,14 +5,14 @@
 {% block content %}
 <div class="page-header">
   <div>
-    <h1>Crop Marketplace</h1>
-    <p>Direct produce offerings posted by registered farmers across regional markets.</p>
+    <h1>{{ t("listings_title") }}</h1>
+    <p>{{ t("listings_sub") }}</p>
   </div>
   <div class="page-header-actions">
     {% if session.get('uid') and session.get('role') == 'farmer' %}
-      <a href="{{ url_for('post_listing') }}" class="btn btn-primary">+ Post Crop Lot</a>
+      <a href="{{ url_for('post_listing') }}" class="btn btn-primary">{{ t("post_lot_btn") }}</a>
     {% elif not session.get('uid') %}
-      <a href="{{ url_for('login') }}" class="btn btn-primary">+ Post Crop Lot</a>
+      <a href="{{ url_for('login') }}" class="btn btn-primary">{{ t("post_lot_btn") }}</a>
     {% endif %}
   </div>
 </div>
@@ -48,10 +48,8 @@
       </div>
 
       <div class="filter-actions-wrap">
-        <button type="submit" class="btn btn-primary">Filter Lots</button>
-        {% if query or selected_crop %}
-          <a href="{{ url_for('listings') }}" class="btn btn-secondary">Reset</a>
-        {% endif %}
+        <button type="submit" class="btn btn-primary">{{ t("filter_btn") }}</button>
+        <a href="{{ url_for('listings') }}" id="listings_reset_btn" class="btn btn-secondary" {% if not query and not selected_crop %}style="display: none;"{% endif %}>{{ t("reset_btn") }}</a>
       </div>
     </div>
   </form>
@@ -68,12 +66,12 @@
       <thead>
         <tr>
           <th scope="col" style="width: 70px;">ID</th>
-          <th scope="col">Farmer</th>
-          <th scope="col">Crop</th>
-          <th scope="col" class="num">Quantity</th>
-          <th scope="col" class="num sortable" aria-sort="none" onclick="sortListingsByPrice(this)">Asking Price</th>
-          <th scope="col">Valid Until</th>
-          <th scope="col" class="num">Action</th>
+          <th scope="col">{{ t("col_farmer") }}</th>
+          <th scope="col">{{ t("col_crop") }}</th>
+          <th scope="col" class="num">{{ t("col_qty") }}</th>
+          <th scope="col" class="num sortable" aria-sort="none" onclick="sortListingsByPrice(this)">{{ t("col_asking") }}</th>
+          <th scope="col">{{ t("col_valid") }}</th>
+          <th scope="col" class="num">{{ t("col_action") }}</th>
         </tr>
       </thead>
       <tbody id="listings_table_body">
@@ -91,9 +89,20 @@
               {% if l.fpo_name %}
                 <span class="cell-muted" style="font-size: 0.82rem;">{{ l.fpo_name }}</span>
               {% endif %}
+              {% if l.prior is not none and l.farmer_id != session.get('uid') %}
+                {% if l.prior.confirmed > 0 %}
+                  <a href="{{ url_for('trust_view', user_id=l.farmer_id) }}" class="meta-subline" style="color: var(--green); font-weight: 600;" title="You have traded with this farmer before">&bull; {{ l.prior.confirmed }} past {{ 'deal' if l.prior.confirmed == 1 else 'deals' }} with you</a>
+                {% elif l.prior.total > 0 %}
+                  <a href="{{ url_for('trust_view', user_id=l.farmer_id) }}" class="meta-subline" title="Previous contact on record">&bull; Prior contact</a>
+                {% else %}
+                  <span class="meta-subline">&bull; First time</span>
+                {% endif %}
+              {% endif %}
             </div>
           </td>
-          <td data-label="Crop">{{ l.crop }}</td>
+          <td data-label="Crop">
+            <a href="{{ url_for('prices', commodity=l.crop) }}" title="View {{ l.crop }} mandi rates &amp; MSP">{{ l.crop }}</a>
+          </td>
           <td data-label="Quantity" class="num">
             <span class="cell-strong">{{ l.quantity }}</span>
             <span class="price-unit">qt</span>
@@ -101,14 +110,32 @@
           <td data-label="Asking Price" class="num">
             <span class="price-val">&#8377;{{ "{:,}".format(l.price|int) }}</span>
             <span class="price-unit">/ qt</span>
+            {% if l.msp %}
+              <div class="cell-muted" style="font-size: 0.8rem; margin-top: 2px;">
+                MSP &#8377;{{ "{:,}".format(l.msp) }}
+                {% if l.msp_diff >= 0 %}
+                  (+&#8377;{{ "{:,}".format(l.msp_diff) }})
+                {% else %}
+                  (-&#8377;{{ "{:,}".format(l.msp_diff|abs) }})
+                {% endif %}
+              </div>
+            {% endif %}
           </td>
           <td data-label="Valid Until" class="cell-muted">{{ l.expiry }}</td>
           <td data-label="Action" class="num">
             {% if session.get('uid') %}
-              <form method="POST" action="{{ url_for('contact_listing_route', listing_id=l.id) }}" style="display: inline; margin: 0;">
-                <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
-                <button type="submit" class="btn btn-sm btn-primary">{{ t("contact") }}</button>
-              </form>
+              {% if l.farmer_id == session.get('uid') %}
+                <span class="badge badge-neutral">{{ t("your_listing") }}</span>
+              {% elif l.my_deal %}
+                <a href="{{ url_for('deal_detail', deal_id=l.my_deal.id) }}" class="btn btn-sm btn-secondary">Open Deal #{{ l.my_deal.id }} &rarr;</a>
+              {% elif session.get('role') == 'buyer' %}
+                <form method="POST" action="{{ url_for('contact_listing_route', listing_id=l.id) }}" style="display: inline; margin: 0;">
+                  <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+                  <button type="submit" class="btn btn-sm btn-primary">{{ t("contact") }}</button>
+                </form>
+              {% else %}
+                <span class="cell-muted">Buyer action only</span>
+              {% endif %}
             {% else %}
               <a href="{{ url_for('login') }}" class="btn btn-sm btn-secondary">{{ t("login") }}</a>
             {% endif %}
@@ -197,17 +224,28 @@
     if (emptyRow) {
       emptyRow.style.display = (visibleCount === 0) ? '' : 'none';
     }
+    var resetBtn = document.getElementById('listings_reset_btn');
+    if (resetBtn) {
+      resetBtn.style.display = (q || cropLower) ? '' : 'none';
+    }
   }
 
   function sortListingsByPrice(thEl) {
     var tbody = document.getElementById('listings_table_body');
     if (!tbody) return;
+    var rows = Array.prototype.slice.call(tbody.querySelectorAll('tr.listing-row'));
+    rows.forEach(function(r, idx) {
+      if (!r.hasAttribute('data-orig-idx')) r.setAttribute('data-orig-idx', String(idx));
+    });
+
     var current = thEl.getAttribute('aria-sort') || 'none';
-    var dir = (current === 'ascending') ? 'descending' : 'ascending';
+    var dir = current === 'none' ? 'ascending' : (current === 'ascending' ? 'descending' : 'none');
     thEl.setAttribute('aria-sort', dir);
 
-    var rows = Array.prototype.slice.call(tbody.querySelectorAll('tr.listing-row'));
     rows.sort(function(a, b) {
+      if (dir === 'none') {
+        return parseInt(a.getAttribute('data-orig-idx'), 10) - parseInt(b.getAttribute('data-orig-idx'), 10);
+      }
       var av = parseFloat(a.getAttribute('data-price') || '0');
       var bv = parseFloat(b.getAttribute('data-price') || '0');
       return dir === 'ascending' ? av - bv : bv - av;
