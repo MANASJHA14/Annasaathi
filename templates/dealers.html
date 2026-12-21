@@ -5,11 +5,11 @@
 {% block content %}
 <div class="page-header">
   <div>
-    <h1>Input Dealers Directory</h1>
-    <p>Directory of verified fertilizer, seed, and agrochemical input retailers across regional districts.</p>
+    <h1>{{ t("dealers_title") }}</h1>
+    <p>{{ t("dealers_sub") }}</p>
   </div>
   <div class="page-header-actions">
-    <a href="{{ url_for('report_input') }}" class="btn btn-secondary">Report Defective Input</a>
+    <a href="{{ url_for('report_input') }}" class="btn btn-secondary">{{ t("report_bad_input") }}</a>
   </div>
 </div>
 
@@ -44,10 +44,8 @@
       </div>
 
       <div class="filter-actions-wrap">
-        <button type="submit" class="btn btn-primary">Search</button>
-        {% if query or selected_district %}
-          <a href="{{ url_for('dealers') }}" class="btn btn-secondary">Reset</a>
-        {% endif %}
+        <button type="submit" class="btn btn-primary">{{ t("search_btn") }}</button>
+        <a href="{{ url_for('dealers') }}" id="dealers_reset_btn" class="btn btn-secondary" {% if not query and not selected_district %}style="display: none;"{% endif %}>{{ t("reset_btn") }}</a>
       </div>
     </div>
   </form>
@@ -63,17 +61,28 @@
     <table class="dealer-table table-stackable">
       <thead>
         <tr>
-          <th scope="col">Store / Dealer Name</th>
-          <th scope="col">District</th>
-          <th scope="col">Address</th>
-          <th scope="col" class="num">AgriTrust Score</th>
-          <th scope="col" class="num">Contact &amp; Actions</th>
+          <th scope="col">{{ t("col_dealer") }}</th>
+          <th scope="col">{{ t("col_district") }}</th>
+          <th scope="col">{{ t("col_address") }}</th>
+          <th scope="col" class="num">{{ t("trust_score") }}</th>
+          <th scope="col" class="num">{{ t("col_contact_actions") }}</th>
         </tr>
       </thead>
       <tbody id="dealers_table_body">
       {% for dealer in dealers %}
         <tr class="dealer-row" data-name="{{ dealer.name|lower }}" data-district="{{ dealer.district|lower }}" data-address="{{ dealer.address|lower }}">
-          <td data-label="Store / Dealer" class="cell-strong">{{ dealer.name }}</td>
+          <td data-label="Store / Dealer" class="cell-strong">
+            <div>{{ dealer.name }}</div>
+            <div class="meta-subline">
+              {% if dealer.total_notices == 0 %}
+                Clean record (0 notices)
+              {% elif dealer.active_notices > 0 %}
+                {{ dealer.active_notices }} pending {{ 'notice' if dealer.active_notices == 1 else 'notices' }} &bull; {{ dealer.total_notices }} total
+              {% else %}
+                {{ dealer.total_notices }} resolved {{ 'notice' if dealer.total_notices == 1 else 'notices' }}
+              {% endif %}
+            </div>
+          </td>
           <td data-label="District" class="cell-muted">{{ dealer.district }}</td>
           <td data-label="Address" class="cell-muted">{{ dealer.address }}</td>
           <td data-label="AgriTrust Score" class="num">
@@ -87,8 +96,8 @@
           </td>
           <td data-label="Contact" class="num">
             <div class="contact-actions-wrap">
-              <a href="tel:{{ dealer.phone }}" class="phone-shield-badge" title="Contact Store">+91 {{ dealer.phone[:5] }} &bull;&bull;&bull;&bull;&bull;</a>
-              <a href="{{ url_for('report_input', dealer_id=dealer.id) }}" class="btn btn-sm btn-secondary" title="Report quality issue for this dealer">Report Defect</a>
+              <a href="tel:{{ dealer.phone }}" class="phone-shield-badge" title="Call Store">+91 {{ dealer.phone[:5] }} {{ dealer.phone[5:] }}</a>
+              <a href="{{ url_for('report_input', dealer_id=dealer.id) }}" class="btn btn-sm btn-secondary" title="Report quality issue for this dealer">{{ t("report_defect") }}</a>
             </div>
           </td>
         </tr>
@@ -169,6 +178,10 @@
     var emptyRow = document.getElementById('dealers_live_empty_row');
     if (emptyRow) {
       emptyRow.style.display = (visibleCount === 0) ? '' : 'none';
+    }
+    var resetBtn = document.getElementById('dealers_reset_btn');
+    if (resetBtn) {
+      resetBtn.style.display = (q || distLower) ? '' : 'none';
     }
   }
 </script>

@@ -5,143 +5,273 @@
 {% block content %}
 <div class="page-header">
   <div>
-    <h1>Admin Moderation Queue</h1>
-    <p>Audit trail, outlier price detection, and quality grievance monitoring.</p>
+    <h1>{{ t("admin_page_title") }}</h1>
+    <p>{{ t("admin_page_sub") }}</p>
   </div>
   <div class="page-header-actions">
-    <form method="POST" action="{{ url_for('admin_fast_forward') }}" style="display: inline-flex; gap: 8px; margin: 0;">
-      <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
-      <button type="submit" name="hours" value="24" class="btn btn-sm btn-secondary">Fast-Forward +24h</button>
-      <button type="submit" name="hours" value="48" class="btn btn-sm btn-secondary">Fast-Forward +48h</button>
-    </form>
+    <div class="sim-toolbar" title="Demo simulator for testing 7-day deal expiry and 48h notice escalation">
+      <span class="sim-label">Demo Clock:</span>
+      <form method="POST" action="{{ url_for('admin_fast_forward') }}" style="display: inline-flex; gap: 6px; margin: 0;">
+        <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+        <button type="submit" name="hours" value="24" class="btn btn-sm btn-secondary">+24h</button>
+        <button type="submit" name="hours" value="48" class="btn btn-sm btn-secondary">+48h</button>
+      </form>
+    </div>
   </div>
 </div>
 
-<!-- Section 1: Flagged Deals -->
-<h2 class="section-title">Flagged Deals &amp; Outliers ({{ flagged_deals|length }})</h2>
-
-{% if flagged_deals %}
-<div class="table-wrap">
-  <div class="table-scroll">
-    <table>
-      <thead>
-        <tr>
-          <th scope="col">Deal #</th>
-          <th scope="col">Farmer</th>
-          <th scope="col">Buyer</th>
-          <th scope="col" class="num">Value (&#8377;)</th>
-          <th scope="col">Flag Reason</th>
-          <th scope="col">Status</th>
-        </tr>
-      </thead>
-      <tbody>
-        {% for d in flagged_deals %}
-          <tr>
-            <td class="cell-strong">#{{ d.id }}</td>
-            <td><a href="{{ url_for('trust_view', user_id=d.farmer_id) }}" class="cell-strong" title="Inspect Farmer AgriTrust Score">{{ d.farmer }}</a></td>
-            <td><a href="{{ url_for('trust_view', user_id=d.buyer_id) }}" class="cell-strong" title="Inspect Buyer AgriTrust Score">{{ d.buyer }}</a></td>
-            <td class="num price-val">&#8377;{{ "{:,}".format(d.agreed_value) if d.agreed_value else ("{:,}".format(d.proposed_value) if d.proposed_value else "-") }}</td>
-            <td><span class="badge badge-orange">{{ d.flag_reason }}</span></td>
-            <td><span class="badge badge-neutral">{{ d.status }}</span></td>
-          </tr>
-        {% endfor %}
-      </tbody>
-    </table>
+<!-- Platform Overview KPI Strip (Clickable shortcuts) -->
+<div class="admin-kpi-grid">
+  <a href="{{ url_for('listings') }}" class="admin-kpi-card admin-kpi-link">
+    <span class="admin-kpi-num">{{ stats.open_listings }}</span>
+    <span class="admin-kpi-label">{{ t("kpi_open_lots") }}</span>
+  </a>
+  <button type="button" class="admin-kpi-card admin-kpi-link" onclick="switchAdminTab('deals')">
+    <span class="admin-kpi-num">{{ stats.flagged_pending }}</span>
+    <span class="admin-kpi-label">{{ t("kpi_flagged") }}</span>
+  </button>
+  <button type="button" class="admin-kpi-card admin-kpi-link" onclick="switchAdminTab('notices')">
+    <span class="admin-kpi-num">{{ stats.open_notices }}</span>
+    <span class="admin-kpi-label">{{ t("kpi_notices") }}</span>
+  </button>
+  <div class="admin-kpi-card">
+    <span class="admin-kpi-num">{{ stats.confirmed_deals }}</span>
+    <span class="admin-kpi-label">{{ t("kpi_confirmed") }}</span>
   </div>
 </div>
-{% else %}
-<div class="empty-state">
-  <p>No deals are currently flagged. System is operating normally.</p>
+
+<!-- Section Tab Bar -->
+<div class="admin-tabs" role="tablist" aria-label="Admin moderation sections">
+  <button type="button" class="admin-tab is-active" role="tab" aria-selected="true" data-tab="deals" onclick="switchAdminTab('deals')">
+    Flagged Deals <span class="admin-tab-count">{{ flagged_deals|length }}</span>
+  </button>
+  <button type="button" class="admin-tab" role="tab" aria-selected="false" data-tab="notices" onclick="switchAdminTab('notices')">
+    Quality Notices <span class="admin-tab-count">{{ notices|length }}</span>
+  </button>
+  <button type="button" class="admin-tab" role="tab" aria-selected="false" data-tab="audit" onclick="switchAdminTab('audit')">
+    Audit Log <span class="admin-tab-count">{{ audit_logs|length }}</span>
+  </button>
 </div>
-{% endif %}
 
-<!-- Section 2: Quality Notices -->
-<h2 class="section-title">Input Quality Grievance Notices ({{ notices|length }})</h2>
-
-{% if notices %}
-<div class="table-wrap">
-  <div class="table-scroll">
-    <table>
-      <thead>
-        <tr>
-          <th scope="col">Notice ID</th>
-          <th scope="col">Farmer</th>
-          <th scope="col">Dealer / Store</th>
-          <th scope="col">Product &amp; Batch</th>
-          <th scope="col">Created</th>
-          <th scope="col">Status</th>
-          <th scope="col" class="num">View Note</th>
-        </tr>
-      </thead>
-      <tbody>
-        {% for n in notices %}
-          <tr>
-            <td class="cell-strong">AS-QN-{{ n.id }}</td>
-            <td><a href="{{ url_for('trust_view', user_id=n.farmer_id) }}" class="cell-strong" title="Inspect Farmer AgriTrust Score">{{ n.farmer_name }}</a></td>
-            <td>{{ n.dealer_name or n.dealer_name_free }}</td>
-            <td>
-              <div class="cell-strong">{{ n.product }}</div>
-              <div class="cell-muted">Batch: {{ n.batch_no }}</div>
-            </td>
-            <td class="cell-muted">{{ n.created_at }}</td>
-            <td>
-              {% if n.status == 'open' %}
-                <span class="badge badge-warning">Open (48h Window)</span>
+<!-- Tab 1: Flagged Deals (Moderation Cards) -->
+<section id="admin-panel-deals" class="admin-panel" role="tabpanel">
+  {% if flagged_deals %}
+    <div class="admin-card-list">
+      {% for d in flagged_deals %}
+        <div class="admin-mod-card">
+          <div class="admin-mod-top">
+            <div class="deal-card-meta">
+              <a href="{{ url_for('deal_detail', deal_id=d.id) }}" class="deal-id-pill" title="View Deal Timeline">#{{ d.id }}</a>
+              <span class="badge badge-orange">{{ (d.flag_reason or 'Flagged')|replace('_', ' ')|title }}</span>
+              {% if d.status|lower == 'confirmed' %}
+                <span class="badge badge-success">{{ d.status }}</span>
+              {% elif d.status|lower == 'expired' %}
+                <span class="badge badge-danger">{{ d.status }}</span>
+              {% elif d.status|lower == 'proposed' %}
+                <span class="badge badge-warning">{{ d.status }}</span>
               {% else %}
-                <span class="badge badge-neutral">{{ n.status|title }}</span>
+                <span class="badge badge-neutral">{{ d.status }}</span>
               {% endif %}
-            </td>
-            <td class="num">
-              <div style="display: inline-flex; gap: 6px; align-items: center; justify-content: flex-end;">
-                <a href="{{ url_for('view_notice', notice_id=n.id) }}" class="btn btn-sm btn-secondary">View Notice</a>
-                {% if n.status in ('open', 'unresolved') %}
-                  <form method="POST" action="{{ url_for('admin_update_notice_status', notice_id=n.id) }}" style="display: inline; margin: 0;">
-                    <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
-                    <input type="hidden" name="status" value="closed">
-                    <button type="submit" class="btn btn-sm btn-primary" title="Close and mark grievance resolved">Close Notice</button>
-                  </form>
+            </div>
+            <a href="{{ url_for('deal_detail', deal_id=d.id) }}" class="deal-timeline-link">View Timeline &rarr;</a>
+          </div>
+
+          <div class="admin-mod-body">
+            <div>
+              <span class="deal-col-label">Produce Lot</span>
+              <div class="cell-strong">{{ d.crop or "-" }} <span class="cell-muted" style="font-weight: 500;">({{ d.quantity_quintal or "-" }} qt)</span></div>
+            </div>
+            <div>
+              <span class="deal-col-label">Farmer</span>
+              <a href="{{ url_for('trust_view', user_id=d.farmer_id) }}" class="cell-strong">{{ d.farmer }}</a>
+            </div>
+            <div>
+              <span class="deal-col-label">Buyer</span>
+              <a href="{{ url_for('trust_view', user_id=d.buyer_id) }}" class="cell-strong">{{ d.buyer }}</a>
+            </div>
+            <div class="num">
+              <span class="deal-col-label">Deal Value</span>
+              <div class="price-val">&#8377;{{ "{:,}".format(d.agreed_value) if d.agreed_value else ("{:,}".format(d.proposed_value) if d.proposed_value else "-") }}</div>
+            </div>
+          </div>
+
+          <div class="admin-mod-actions">
+            <form method="POST" action="{{ url_for('admin_clear_deal_flag', deal_id=d.id) }}" style="margin: 0;">
+              <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+              <button type="submit" class="btn btn-sm btn-secondary" title="Dismiss flag if trade price is valid">Clear Flag</button>
+            </form>
+            <form method="POST" action="{{ url_for('admin_record_dispute', deal_id=d.id) }}" class="admin-dispute-form">
+              <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+              <select name="against" aria-label="Dispute fault party" class="admin-fault-select">
+                <option value="buyer">Fault: Buyer</option>
+                <option value="farmer">Fault: Farmer</option>
+              </select>
+              <button type="submit" class="btn btn-sm btn-danger-outline" title="Upheld dispute deducts 10 AgriTrust pts">Log Dispute</button>
+            </form>
+          </div>
+        </div>
+      {% endfor %}
+    </div>
+  {% else %}
+    <div class="empty-state">
+      <p>No deals are currently flagged. Everything looks normal.</p>
+    </div>
+  {% endif %}
+</section>
+
+<!-- Tab 2: Quality Notices -->
+<section id="admin-panel-notices" class="admin-panel" role="tabpanel" hidden>
+  {% if notices %}
+    {% set pending_notices = notices | selectattr('status', 'in', ['open', 'unresolved']) | list %}
+    {% set resolved_notices = notices | rejectattr('status', 'in', ['open', 'unresolved']) | list %}
+
+    {% if pending_notices %}
+      <h3 class="admin-sub-heading">Needs Review ({{ pending_notices|length }})</h3>
+      <div class="admin-card-list" style="margin-bottom: 20px;">
+        {% for n in pending_notices %}
+          <div class="admin-mod-card">
+            <div class="admin-mod-top">
+              <div class="deal-card-meta">
+                <span class="deal-id-pill">AS-QN-{{ n.id }}</span>
+                {% if n.status == 'open' %}
+                  <span class="badge badge-warning">Open (48h Window)</span>
+                {% else %}
+                  <span class="badge badge-danger">Unresolved</span>
                 {% endif %}
+                <span class="cell-muted" style="font-size: 0.85rem;">{{ n.created_at|ist }}</span>
               </div>
-            </td>
-          </tr>
+              <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+                <a href="{{ url_for('view_notice', notice_id=n.id) }}" class="btn btn-sm btn-secondary">View Notice</a>
+                <form method="POST" action="{{ url_for('admin_update_notice_status', notice_id=n.id) }}" style="margin: 0;">
+                  <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+                  <input type="hidden" name="status" value="closed">
+                  <button type="submit" class="btn btn-sm btn-primary">Close Notice</button>
+                </form>
+              </div>
+            </div>
+            <div class="admin-mod-body admin-mod-body-3">
+              <div>
+                <span class="deal-col-label">Farmer</span>
+                <a href="{{ url_for('trust_view', user_id=n.farmer_id) }}" class="cell-strong">{{ n.farmer_name }}</a>
+              </div>
+              <div>
+                <span class="deal-col-label">Dealer / Store</span>
+                <div class="cell-strong">{{ n.dealer_name or n.dealer_name_free }}</div>
+              </div>
+              <div>
+                <span class="deal-col-label">Product &amp; Batch</span>
+                <div class="cell-strong">{{ n.product }}</div>
+                <div class="deal-col-sub">Batch: {{ n.batch_no }}</div>
+              </div>
+            </div>
+          </div>
         {% endfor %}
-      </tbody>
-    </table>
-  </div>
-</div>
-{% else %}
-<div class="empty-state">
-  <p>No quality notices currently on file.</p>
-</div>
-{% endif %}
+      </div>
+    {% endif %}
 
-<!-- Section 3: Audit Trail Log -->
-<h2 class="section-title">System Audit Trail Log</h2>
+    {% if resolved_notices %}
+      <h3 class="admin-sub-heading">Responded &amp; Closed ({{ resolved_notices|length }})</h3>
+      <div class="table-wrap">
+        <div class="table-scroll">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">Notice ID</th>
+                <th scope="col">Farmer</th>
+                <th scope="col">Dealer / Store</th>
+                <th scope="col">Product</th>
+                <th scope="col">Status</th>
+                <th scope="col" class="num">Action</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for n in resolved_notices %}
+                <tr>
+                  <td class="cell-strong">AS-QN-{{ n.id }}</td>
+                  <td><a href="{{ url_for('trust_view', user_id=n.farmer_id) }}">{{ n.farmer_name }}</a></td>
+                  <td>{{ n.dealer_name or n.dealer_name_free }}</td>
+                  <td>{{ n.product }} <span class="cell-muted">({{ n.batch_no }})</span></td>
+                  <td><span class="badge badge-success">{{ n.status|title }}</span></td>
+                  <td class="num"><a href="{{ url_for('view_notice', notice_id=n.id) }}" class="btn btn-sm btn-secondary">View Notice</a></td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    {% endif %}
+  {% else %}
+    <div class="empty-state">
+      <p>No quality notices currently on file.</p>
+    </div>
+  {% endif %}
+</section>
 
-<div class="table-wrap">
-  <div class="table-scroll table-scroll-tall">
-    <table>
-      <thead>
-        <tr>
-          <th scope="col">Timestamp</th>
-          <th scope="col">Actor</th>
-          <th scope="col">Action</th>
-          <th scope="col">Target</th>
-          <th scope="col">Note</th>
-        </tr>
-      </thead>
-      <tbody>
-        {% for a in audit_logs %}
-          <tr>
-            <td class="cell-muted">{{ a.at }}</td>
-            <td>{{ a.actor }}</td>
-            <td class="cell-strong">{{ a.action }}</td>
-            <td>{{ a.target_type }}:{{ a.target_id }}</td>
-            <td class="cell-muted">{{ a.note or "-" }}</td>
-          </tr>
-        {% endfor %}
-      </tbody>
-    </table>
-  </div>
-</div>
+<!-- Tab 3: System Audit Log -->
+<section id="admin-panel-audit" class="admin-panel" role="tabpanel" hidden>
+  {% if audit_logs %}
+    <div class="table-wrap">
+      <div class="table-scroll table-scroll-tall">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Time (IST)</th>
+              <th scope="col">Actor</th>
+              <th scope="col">Action</th>
+              <th scope="col">Target</th>
+              <th scope="col">Note</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for a in audit_logs %}
+              <tr>
+                <td class="cell-muted" style="white-space: nowrap;">{{ a.at|ist }}</td>
+                <td>{{ a.actor }}</td>
+                <td class="cell-strong">{{ a.action|replace('_', ' ')|title }}</td>
+                <td>
+                  {% if a.target_type == 'deal' and a.target_id %}
+                    <a href="{{ url_for('deal_detail', deal_id=a.target_id) }}">Deal #{{ a.target_id }}</a>
+                  {% elif a.target_type == 'quality_notice' and a.target_id %}
+                    <a href="{{ url_for('view_notice', notice_id=a.target_id) }}">Notice #{{ a.target_id }}</a>
+                  {% else %}
+                    {{ a.target_type }}:{{ a.target_id }}
+                  {% endif %}
+                </td>
+                <td class="cell-muted">{{ a.note or "-" }}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  {% else %}
+    <div class="empty-state">
+      <p>No audit log entries recorded yet.</p>
+    </div>
+  {% endif %}
+</section>
+
+<script>
+  function switchAdminTab(tabName) {
+    var tabs = document.querySelectorAll('.admin-tab');
+    var panels = document.querySelectorAll('.admin-panel');
+    tabs.forEach(function (t) {
+      var active = t.getAttribute('data-tab') === tabName;
+      t.classList.toggle('is-active', active);
+      t.setAttribute('aria-selected', active ? 'true' : 'false');
+    });
+    panels.forEach(function (p) {
+      p.hidden = p.id !== 'admin-panel-' + tabName;
+    });
+    if (window.history && window.history.replaceState) {
+      window.history.replaceState(null, '', '#' + tabName);
+    }
+  }
+  (function () {
+    var h = (window.location.hash || '').replace('#', '');
+    if (h === 'deals' || h === 'notices' || h === 'audit') {
+      switchAdminTab(h);
+    }
+  })();
+</script>
 {% endblock %}

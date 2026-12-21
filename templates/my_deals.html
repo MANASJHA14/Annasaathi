@@ -5,111 +5,183 @@
 {% block content %}
 <div class="page-header">
   <div>
-    <h1>My Deals</h1>
-    <p>Track your bilateral produce transactions, inspect counterparty trust, and negotiate agreed prices.</p>
+    <h1>{{ t("my_deals_title") }}</h1>
+    <p>{{ t("my_deals_sub") }}</p>
   </div>
   <div class="page-header-actions">
-    <a href="{{ url_for('listings') }}" class="btn btn-secondary">Browse Crop Listings</a>
+    <a href="{{ url_for('listings') }}" class="btn btn-secondary">{{ t("browse_listings") }}</a>
   </div>
 </div>
-
-<p class="muted-note">Both parties must confirm within 7 days. Once mutually confirmed, contact phone numbers are unlocked to arrange transport.</p>
 
 {% if deals %}
-<div class="table-wrap">
-  <div class="table-scroll">
-    <table class="my-deals-table table-stackable">
-      <thead>
-        <tr>
-          <th scope="col" style="width: 70px;">ID</th>
-          <th scope="col">Status</th>
-          <th scope="col">Produce Lot</th>
-          <th scope="col">Farmer</th>
-          <th scope="col">Buyer</th>
-          <th scope="col" class="num">Proposed Value</th>
-          <th scope="col" class="num">Agreed Value</th>
-          <th scope="col" class="num">Negotiation &amp; Contact</th>
-        </tr>
-      </thead>
-      <tbody>
-      {% for d in deals %}
-        <tr>
-          <td data-label="ID" class="cell-muted">#{{ d.id }}</td>
-          <td data-label="Status">
-            {% if d.status|lower == 'confirmed' %}
-              <span class="badge badge-success">Confirmed</span>
-            {% elif d.status|lower == 'proposed' %}
-              <span class="badge badge-warning">Proposed</span>
-            {% elif d.status|lower == 'expired' %}
-              <span class="badge badge-danger">Expired</span>
-            {% else %}
-              <span class="badge badge-neutral">{{ d.status|title }}</span>
-            {% endif %}
-          </td>
-          <td data-label="Produce Lot">
-            <span class="cell-strong">{{ d.crop }}</span>
-            <span class="cell-muted">({{ d.quantity }} qt)</span>
-          </td>
-          <td data-label="Farmer">
-            <a href="{{ url_for('trust_view', user_id=d.farmer_id) }}" class="cell-strong" title="Inspect Farmer AgriTrust Score">{{ d.farmer }}</a>
-            <div style="margin-top: 4px;">
-              {% if d.farmer_trust is not none %}
-                <a href="{{ url_for('trust_view', user_id=d.farmer_id) }}" class="badge badge-trust" title="Farmer AgriTrust Score">{{ d.farmer_trust }} / 100</a>
-              {% else %}
-                <a href="{{ url_for('trust_view', user_id=d.farmer_id) }}" class="badge badge-neutral" title="New Trader Baseline">New (50)</a>
-              {% endif %}
-            </div>
-          </td>
-          <td data-label="Buyer">
-            <a href="{{ url_for('trust_view', user_id=d.buyer_id) }}" class="cell-strong" title="Inspect Buyer AgriTrust Score">{{ d.buyer }}</a>
-            <div style="margin-top: 4px;">
-              {% if d.buyer_trust is not none %}
-                <a href="{{ url_for('trust_view', user_id=d.buyer_id) }}" class="badge badge-trust" title="Buyer AgriTrust Score">{{ d.buyer_trust }} / 100</a>
-              {% else %}
-                <a href="{{ url_for('trust_view', user_id=d.buyer_id) }}" class="badge badge-neutral" title="New Trader Baseline">New (50)</a>
-              {% endif %}
-            </div>
-          </td>
-          <td data-label="Proposed Value" class="num">{{ "₹" ~ "{:,}".format(d.proposed) if d.proposed else "-" }}</td>
-          <td data-label="Agreed Value" class="num price-val">{{ "₹" ~ "{:,}".format(d.agreed) if d.agreed else "-" }}</td>
-          <td data-label="Action" class="num">
-            {% if d.status|lower == 'confirmed' %}
-              <div class="deals-actions" style="flex-direction: column; align-items: flex-end; gap: 4px;">
-                <span class="cell-strong" style="color: var(--green); font-size: 0.95rem;">Deal Confirmed</span>
-                {% if session.get('uid') == d.farmer_id and d.buyer_phone %}
-                  <a href="tel:{{ d.buyer_phone }}" class="phone-shield-badge" style="color: var(--green); font-weight: 600;" title="Call Buyer">{{ d.buyer_phone }}</a>
-                {% elif session.get('uid') == d.buyer_id and d.farmer_phone %}
-                  <a href="tel:{{ d.farmer_phone }}" class="phone-shield-badge" style="color: var(--green); font-weight: 600;" title="Call Farmer">{{ d.farmer_phone }}</a>
-                {% endif %}
-              </div>
-            {% elif d.status|lower == 'expired' %}
-              <span class="cell-muted">Window Closed</span>
-            {% else %}
-              <div class="deals-actions">
-                {% if d.status|lower == 'proposed' and d.proposed and d.proposed_by != session.get('uid') %}
-                  <form method="POST" action="{{ url_for('accept_deal_route', deal_id=d.id) }}" style="display: inline; margin: 0;">
-                    <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
-                    <button type="submit" class="btn btn-sm btn-primary">Accept &#8377;{{ "{:,}".format(d.proposed) }}</button>
-                  </form>
-                {% endif %}
+  {% set active_deals = deals | selectattr('status', 'in', ['Contacted', 'Proposed', 'contacted', 'proposed']) | list %}
+  {% set past_deals = deals | rejectattr('status', 'in', ['Contacted', 'Proposed', 'contacted', 'proposed']) | list %}
 
-                <form method="POST" action="{{ url_for('propose_deal_route', deal_id=d.id) }}" class="deals-propose-form">
-                  <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
-                  <input type="number" name="value" placeholder="&#8377; Value" min="100" step="50" class="deals-propose-input" required>
-                  <button type="submit" class="btn btn-sm btn-secondary">Propose</button>
-                </form>
+  {% if active_deals %}
+    <h2 class="section-title">Active Negotiations ({{ active_deals|length }})</h2>
+    <div class="deals-card-list">
+      {% for d in active_deals %}
+        {% set is_farmer = (session.get('uid') == d.farmer_id) %}
+        {% set cp_id = d.buyer_id if is_farmer else d.farmer_id %}
+        {% set cp_name = d.buyer if is_farmer else d.farmer %}
+        {% set cp_trust = d.buyer_trust if is_farmer else d.farmer_trust %}
+        <div class="deal-card">
+          <div class="deal-card-top">
+            <div class="deal-card-meta">
+              <span class="deal-id-pill">#{{ d.id }}</span>
+              {% if d.status|lower == 'proposed' %}
+                <span class="badge badge-warning">Offer Pending</span>
+              {% else %}
+                <span class="badge badge-neutral">Contacted</span>
+              {% endif %}
+              {% if d.your_turn %}
+                <span class="turn-pill turn-yours">Your turn to respond</span>
+              {% else %}
+                <span class="turn-pill turn-waiting">Waiting on {{ cp_name }}</span>
+              {% endif %}
+              {% if d.days_left is not none %}
+                <span class="cell-muted" style="font-size: 0.85rem;">&bull; {{ d.days_left }}d left ({{ d.window_days }}d window)</span>
+              {% endif %}
+            </div>
+            <a href="{{ url_for('deal_detail', deal_id=d.id) }}" class="btn btn-sm btn-secondary">View Timeline &rarr;</a>
+          </div>
+
+          <div class="deal-card-body">
+            <div class="deal-card-col">
+              <span class="deal-col-label">Produce Lot</span>
+              <div class="deal-col-main">
+                <a href="{{ url_for('prices', commodity=d.crop) }}" class="cell-strong">{{ d.crop }}</a>
+                <span class="cell-muted"> &middot; {{ d.quantity }} qt</span>
               </div>
-            {% endif %}
-          </td>
-        </tr>
+              <div class="deal-col-sub">Asking &#8377;{{ "{:,}".format(d.asking_rate) }}/qt</div>
+            </div>
+
+            <div class="deal-card-col">
+              <span class="deal-col-label">{{ 'Buyer' if is_farmer else 'Farmer' }}</span>
+              <div class="deal-col-main">
+                <a href="{{ url_for('trust_view', user_id=cp_id) }}" class="cell-strong">{{ cp_name }}</a>
+                {% if cp_trust is not none %}
+                  <a href="{{ url_for('trust_view', user_id=cp_id) }}" class="badge badge-trust" style="margin-left: 6px;">{{ cp_trust }} / 100</a>
+                {% else %}
+                  <a href="{{ url_for('trust_view', user_id=cp_id) }}" class="badge badge-neutral" style="margin-left: 6px;">New (50)</a>
+                {% endif %}
+              </div>
+              {% if d.pair %}
+                <div class="deal-col-sub">{{ d.pair.confirmed }} past {{ 'deal' if d.pair.confirmed == 1 else 'deals' }} together</div>
+              {% endif %}
+            </div>
+
+            <div class="deal-card-col">
+              <span class="deal-col-label">Current Offer</span>
+              <div class="deal-col-main price-val" style="font-size: 1.15rem;">
+                {{ "₹" ~ "{:,}".format(d.proposed) if d.proposed else "No offer yet" }}
+              </div>
+              {% if d.proposed and d.unit_rate %}
+                <div class="deal-col-sub">&#8377;{{ "{:,}".format(d.unit_rate) }}/qt</div>
+              {% endif %}
+            </div>
+
+            <div class="deal-card-actions">
+              {% if d.status|lower == 'proposed' and d.proposed and d.proposed_by != session.get('uid') %}
+                <form method="POST" action="{{ url_for('accept_deal_route', deal_id=d.id) }}" style="margin: 0;">
+                  <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+                  <button type="submit" class="btn btn-sm btn-primary">Accept &#8377;{{ "{:,}".format(d.proposed) }}</button>
+                </form>
+              {% endif %}
+              <form method="POST" action="{{ url_for('propose_deal_route', deal_id=d.id) }}" class="deals-propose-form">
+                <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+                <input type="number" name="value" placeholder="&#8377; Total" min="100" step="50" class="deals-propose-input" required>
+                <select name="window_days" aria-label="Confirm within how many days" class="admin-fault-select" title="Confirm within how many days">
+                  {% for opt in [1, 2, 3, 5, 7] %}
+                    <option value="{{ opt }}" {% if d.window_days == opt %}selected{% endif %}>{{ opt }} {{ 'day' if opt == 1 else 'days' }}</option>
+                  {% endfor %}
+                </select>
+                <button type="submit" class="btn btn-sm btn-secondary">{{ t("counter_offer") if d.status|lower == 'proposed' else t("propose_btn") }}</button>
+              </form>
+            </div>
+          </div>
+        </div>
       {% endfor %}
-      </tbody>
-    </table>
-  </div>
-</div>
+    </div>
+  {% endif %}
+
+  {% if past_deals %}
+    <h2 class="section-title">Past Deals ({{ past_deals|length }})</h2>
+    <div class="deals-history-grid">
+      {% for d in past_deals %}
+        {% set is_farmer = (session.get('uid') == d.farmer_id) %}
+        {% set cp_id = d.buyer_id if is_farmer else d.farmer_id %}
+        {% set cp_name = d.buyer if is_farmer else d.farmer %}
+        {% set cp_trust = d.buyer_trust if is_farmer else d.farmer_trust %}
+        <div class="deal-history-card">
+          <div class="deal-history-head">
+            <div class="deal-card-meta">
+              <span class="deal-id-pill">#{{ d.id }}</span>
+              {% if d.status|lower == 'confirmed' %}
+                <span class="badge badge-success">Confirmed</span>
+              {% elif d.blame %}
+                <span class="badge badge-danger">Expired</span>
+              {% else %}
+                <span class="badge badge-neutral">Closed</span>
+              {% endif %}
+            </div>
+            <a href="{{ url_for('deal_detail', deal_id=d.id) }}" class="deal-timeline-link">View Timeline &rarr;</a>
+          </div>
+
+          <div class="deal-history-main">
+            <div>
+              <div class="cell-strong" style="font-size: 1rem;">
+                {{ d.crop }} <span class="cell-muted" style="font-weight: 500;">({{ d.quantity }} qt)</span>
+              </div>
+              <div class="deal-col-sub" style="margin-top: 4px;">
+                {{ 'With Buyer:' if is_farmer else 'With Farmer:' }}
+                <a href="{{ url_for('trust_view', user_id=cp_id) }}" class="cell-strong">{{ cp_name }}</a>
+                {% if cp_trust is not none %}
+                  &middot; {{ cp_trust }}/100
+                {% endif %}
+              </div>
+            </div>
+            <div style="text-align: right;">
+              {% if d.agreed %}
+                <div class="price-val" style="font-size: 1.08rem;">&#8377;{{ "{:,}".format(d.agreed) }}</div>
+                {% if d.unit_rate %}
+                  <div class="deal-col-sub">&#8377;{{ "{:,}".format(d.unit_rate) }}/qt</div>
+                {% endif %}
+              {% elif d.proposed %}
+                <div class="cell-muted" style="font-weight: 600;">&#8377;{{ "{:,}".format(d.proposed) }}</div>
+                <div class="deal-col-sub">Not confirmed</div>
+              {% endif %}
+            </div>
+          </div>
+
+          <div class="deal-history-foot">
+            {% if d.status|lower == 'confirmed' %}
+              {% if is_farmer and d.buyer_phone %}
+                <span class="deal-confirmed-label">Contact unlocked:</span>
+                <a href="tel:{{ d.buyer_phone }}" class="deal-phone-link">{{ d.buyer_phone }}</a>
+              {% elif not is_farmer and d.farmer_phone %}
+                <span class="deal-confirmed-label">Contact unlocked:</span>
+                <a href="tel:{{ d.farmer_phone }}" class="deal-phone-link">{{ d.farmer_phone }}</a>
+              {% else %}
+                <span class="deal-confirmed-label">Confirmed</span>
+              {% endif %}
+            {% else %}
+              <span class="cell-muted" style="font-size: 0.85rem;">
+                {% if d.blame %}
+                  {{ d.window_days }}-day window closed &mdash; open timeline to see why
+                {% else %}
+                  Lot sold to another buyer &mdash; open timeline for details
+                {% endif %}
+              </span>
+            {% endif %}
+          </div>
+        </div>
+      {% endfor %}
+    </div>
+  {% endif %}
 {% else %}
 <div class="empty-state">
-  <p>You have not initiated any produce negotiations yet. Browse open listings to propose a deal.</p>
+  <p>You don't have any deals yet. Browse open crop lots to make your first offer.</p>
   <a href="{{ url_for('listings') }}" class="btn btn-primary btn-sm">Browse Crop Listings</a>
 </div>
 {% endif %}

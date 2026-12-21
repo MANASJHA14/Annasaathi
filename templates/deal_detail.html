@@ -1,0 +1,186 @@
+{% extends "base.html" %}
+
+{% block title %}Deal #{{ deal.id }} — {{ deal.crop }}{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <div style="margin-bottom: 6px;">
+      <a href="{{ url_for('admin_queue') if session.get('role') == 'admin' else url_for('my_deals') }}" class="cell-muted" style="font-size: 0.9rem;">
+        &larr; {{ 'Back to Admin Queue' if session.get('role') == 'admin' else 'Back to My Deals' }}
+      </a>
+    </div>
+    <h1>Deal #{{ deal.id }} &middot; {{ deal.crop }} ({{ deal.quantity_quintal }} qt)</h1>
+    <p>Full deal journey from listing to confirmation or expiry.</p>
+  </div>
+  <div class="page-header-actions">
+    {% if deal.status|lower == 'confirmed' %}
+      <span class="badge badge-success">Confirmed</span>
+    {% elif deal.status|lower == 'proposed' %}
+      <span class="badge badge-warning">Proposed</span>
+    {% elif deal.status|lower == 'expired' %}
+      {% if deal.blame %}
+        <span class="badge badge-danger">Expired</span>
+      {% else %}
+        <span class="badge badge-neutral">Closed</span>
+      {% endif %}
+    {% else %}
+      <span class="badge badge-neutral">{{ deal.status|title }}</span>
+    {% endif %}
+  </div>
+</div>
+
+<div class="deal-detail-grid">
+  <div class="deal-detail-main">
+    <div class="card" style="margin-bottom: 20px;">
+      <div class="card-header">
+        <h2 class="card-title">Deal Timeline</h2>
+        <p class="card-subtitle">Step-by-step history of offers, replies, and outcome.</p>
+      </div>
+      <div class="card-body">
+        <div class="timeline-list">
+          {% for ev in timeline %}
+            <div class="timeline-item timeline-{{ ev.state }}">
+              <div class="timeline-marker" aria-hidden="true"></div>
+              <div class="timeline-content">
+                <div class="timeline-head">
+                  <strong>{{ ev.title }}</strong>
+                  {% if ev.at %}
+                    <span class="timeline-time">{{ ev.at|ist }}</span>
+                  {% endif %}
+                </div>
+                <p class="timeline-desc">{{ ev.detail }}</p>
+              </div>
+            </div>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+
+    {% if deal.status|lower in ('contacted', 'proposed') and session.get('uid') in (deal.farmer_id, deal.buyer_id) %}
+      <div class="card">
+        <div class="card-header">
+          <h2 class="card-title">{{ 'Your Turn to Respond' if your_turn else 'Update Your Offer' }}</h2>
+          <p class="card-subtitle">
+            {% if days_left is not none %}
+              {{ days_left }} days left in the {{ deal.window_days or 7 }}-day window.
+            {% else %}
+              Submit a counter-offer or accept the current price.
+            {% endif %}
+          </p>
+        </div>
+        <div class="card-body">
+          <div class="deals-actions" style="justify-content: flex-start; gap: 12px;">
+            {% if deal.status|lower == 'proposed' and deal.proposed_value and deal.proposed_by != session.get('uid') %}
+              <form method="POST" action="{{ url_for('accept_deal_route', deal_id=deal.id) }}" style="margin: 0;">
+                <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+                <input type="hidden" name="next" value="detail">
+                <button type="submit" class="btn btn-primary">Accept &#8377;{{ "{:,}".format(deal.proposed_value) }}</button>
+              </form>
+            {% endif %}
+            <form method="POST" action="{{ url_for('propose_deal_route', deal_id=deal.id) }}" class="deals-propose-form">
+              <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+              <input type="hidden" name="next" value="detail">
+              <input type="number" name="value" placeholder="Total &#8377; offer" min="100" step="50" class="deals-propose-input" style="width: 150px;" required>
+              <select name="window_days" aria-label="Confirm within how many days" class="admin-fault-select" title="Confirm within how many days">
+                {% for opt in [1, 2, 3, 5, 7] %}
+                  <option value="{{ opt }}" {% if (deal.window_days or 7) == opt %}selected{% endif %}>{{ opt }} {{ 'day' if opt == 1 else 'days' }}</option>
+                {% endfor %}
+              </select>
+              <button type="submit" class="btn btn-secondary">{{ t("counter_offer") if deal.status|lower == 'proposed' else t("propose_btn") }}</button>
+            </form>
+          </div>
+        </div>
+      </div>
+    {% elif deal.status|lower == 'confirmed' and session.get('uid') in (deal.farmer_id, deal.buyer_id) %}
+      <div class="card relationship-card">
+        <div class="card-body" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;">
+          <div>
+            <strong style="color: var(--green-text); font-size: 1rem;">Contact Unlocked</strong>
+            <p class="muted-note" style="margin: 2px 0 0;">
+              {% if session.get('uid') == deal.farmer_id %}
+                Buyer phone: <strong>{{ deal.buyer_phone }}</strong>
+              {% else %}
+                Farmer phone: <strong>{{ deal.farmer_phone }}</strong>
+              {% endif %}
+            </p>
+          </div>
+          {% if session.get('uid') == deal.farmer_id and deal.buyer_phone %}
+            <a href="tel:{{ deal.buyer_phone }}" class="btn btn-primary btn-sm">Call {{ deal.buyer_name }}</a>
+          {% elif session.get('uid') == deal.buyer_id and deal.farmer_phone %}
+            <a href="tel:{{ deal.farmer_phone }}" class="btn btn-primary btn-sm">Call {{ deal.farmer_name }}</a>
+          {% endif %}
+        </div>
+      </div>
+    {% endif %}
+  </div>
+
+  <aside class="deal-detail-side">
+    <div class="card" style="margin-bottom: 16px;">
+      <div class="card-header">
+        <h3 class="card-title">Price Summary</h3>
+      </div>
+      <div class="card-body">
+        <dl class="kv-list">
+          <div class="kv-row">
+            <dt>Lot Size</dt>
+            <dd>{{ deal.quantity_quintal }} qt</dd>
+          </div>
+          <div class="kv-row">
+            <dt>Farmer Ask</dt>
+            <dd>&#8377;{{ "{:,}".format(deal.asking_price_per_quintal) }}/qt (&#8377;{{ "{:,}".format(asking_total) }})</dd>
+          </div>
+          {% if deal.proposed_value %}
+            <div class="kv-row">
+              <dt>Latest Offer</dt>
+              <dd>&#8377;{{ "{:,}".format(deal.proposed_value) }}</dd>
+            </div>
+          {% endif %}
+          {% if deal.agreed_value %}
+            <div class="kv-row">
+              <dt>Agreed Value</dt>
+              <dd class="price-val">&#8377;{{ "{:,}".format(deal.agreed_value) }}{% if unit_rate %} (&#8377;{{ "{:,}".format(unit_rate) }}/qt){% endif %}</dd>
+            </div>
+          {% endif %}
+          {% if mandi_ref %}
+            <div class="kv-row">
+              <dt>Latest Mandi Rate</dt>
+              <dd>&#8377;{{ "{:,}".format(mandi_ref.modal_price|int) }}/qt <span class="cell-muted">({{ mandi_ref.market }})</span></dd>
+            </div>
+          {% endif %}
+        </dl>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <h3 class="card-title">Trading Parties</h3>
+      </div>
+      <div class="card-body">
+        <div class="party-block">
+          <span class="party-role">Farmer</span>
+          <a href="{{ url_for('trust_view', user_id=deal.farmer_id) }}" class="cell-strong">{{ deal.farmer_name }}</a>
+          <div>
+            {% if farmer_trust is not none %}
+              <span class="badge badge-trust">{{ farmer_trust }} / 100</span>
+            {% else %}
+              <span class="badge badge-neutral">New (50)</span>
+            {% endif %}
+          </div>
+        </div>
+        <div class="party-block" style="margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--border);">
+          <span class="party-role">Buyer</span>
+          <a href="{{ url_for('trust_view', user_id=deal.buyer_id) }}" class="cell-strong">{{ deal.buyer_name }}</a>
+          <div>
+            {% if buyer_trust is not none %}
+              <span class="badge badge-trust">{{ buyer_trust }} / 100</span>
+            {% else %}
+              <span class="badge badge-neutral">New (50)</span>
+            {% endif %}
+          </div>
+        </div>
+      </div>
+    </div>
+  </aside>
+</div>
+{% endblock %}

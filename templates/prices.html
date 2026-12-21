@@ -5,38 +5,49 @@
 {% block content %}
 <div class="page-header">
   <div>
-    <h1>Mandi Rates &amp; MSP Advisory</h1>
-    <p>Daily market prices from regional mandis with official Minimum Support Price (MSP) benchmarks.</p>
+    <h1>{{ t("prices_title") }}</h1>
+    <p>{{ t("prices_sub") }}</p>
   </div>
-</div>
-
-<!-- Advisory Summary -->
-<div class="advisory-line {% if 'sell' in recommendation.lower() %}advisory-sell{% else %}advisory-hold{% endif %}">
-  <span class="advisory-label">Advisory:</span>
-  <span class="advisory-text">{{ recommendation }}</span>
-  <span class="advisory-hint">
-    {% if 'sell' in recommendation.lower() %}
-      &mdash; Current mandi rate is above government benchmark. Good time to sell.
-    {% else %}
-      &mdash; Current rate is below or near MSP. Consider holding harvest lot if storage permits.
+  <div class="page-header-actions">
+    <a href="{{ url_for('listings', crop=target_commodity) }}" class="btn btn-secondary">Browse {{ target_commodity }} Lots ({{ open_lots_count }}) &rarr;</a>
+    {% if session.get('role') == 'farmer' %}
+      <a href="{{ url_for('post_listing') }}" class="btn btn-primary">{{ t("post_lot_btn") }}</a>
     {% endif %}
-  </span>
+  </div>
 </div>
-<p class="muted-note">Advisory compares the 7-day and 28-day average mandi price. Perishable crops are always advised to sell now.</p>
 
-<!-- MSP Summary Row -->
-<div class="msp-def-row">
-  <div class="msp-def-col">
-    <span class="msp-def-label">Benchmark Commodity</span>
-    <span class="msp-def-val" style="color: var(--text);">{{ target_commodity }}</span>
+<!-- Unified Market Benchmark & Advisory Card -->
+<div class="card market-summary-card">
+  <div class="msp-def-row market-summary-metrics">
+    <div class="msp-def-col">
+      <span class="msp-def-label">Benchmark Commodity</span>
+      <span class="msp-def-val">{{ target_commodity }}</span>
+    </div>
+    <div class="msp-def-col">
+      <span class="msp-def-label">Latest Mandi Modal Price</span>
+      <span class="msp-def-val">&#8377;{{ "{:,}".format(latest_commodity_price) }} <small>/ qt</small></span>
+    </div>
+    <div class="msp-def-col">
+      <span class="msp-def-label">Government Benchmark (MSP)</span>
+      <span class="msp-def-val">&#8377;{{ "{:,}".format(msp) }} <small>/ qt</small></span>
+    </div>
+    <div class="msp-def-col">
+      <span class="msp-def-label">Price Status</span>
+      <div>
+        <span class="badge {{ 'badge-success' if 'sell' in recommendation.lower() else 'badge-warning' }}" style="font-size: 0.9rem; padding: 4px 0;">
+          {{ t("advice_sell") if 'sell' in recommendation.lower() else t("advice_wait") }}
+        </span>
+      </div>
+    </div>
   </div>
-  <div class="msp-def-col">
-    <span class="msp-def-label">Latest Mandi Modal Price</span>
-    <span class="msp-def-val">&#8377;{{ "{:,}".format(prices[0].price) if prices else '2,400' }} <small>/ qt</small></span>
-  </div>
-  <div class="msp-def-col">
-    <span class="msp-def-label">Government Benchmark (MSP)</span>
-    <span class="msp-def-val">&#8377;{{ "{:,}".format(msp) }} <small>/ qt</small></span>
+  <div class="market-summary-note">
+    {% if perishable_override %}
+      <strong>Fresh crop note:</strong> {{ target_commodity }} lasts only about {{ shelf_life_days }} days in storage, so selling promptly is usually safer than holding for a higher rate.
+    {% elif 'sell' in recommendation.lower() %}
+      Latest {{ target_commodity }} rate (<strong>&#8377;{{ "{:,}".format(latest_commodity_price) }}/qt</strong>) is near or above the MSP level (95% benchmark). Reasonable time to sell.
+    {% else %}
+      Latest {{ target_commodity }} rate (<strong>&#8377;{{ "{:,}".format(latest_commodity_price) }}/qt</strong>) is below 95% of MSP. If you have dry storage, holding may get a better offer.
+    {% endif %}
   </div>
 </div>
 
@@ -71,17 +82,15 @@
       </div>
 
       <div class="filter-actions-wrap">
-        <button type="submit" class="btn btn-primary">Filter Rates</button>
-        {% if query or selected_commodity %}
-          <a href="{{ url_for('prices') }}" class="btn btn-secondary">Reset</a>
-        {% endif %}
+        <button type="submit" class="btn btn-primary">{{ t("filter_btn") }}</button>
+        <a href="{{ url_for('prices') }}" id="prices_reset_btn" class="btn btn-secondary" {% if not query and not selected_commodity %}style="display: none;"{% endif %}>{{ t("reset_btn") }}</a>
       </div>
     </div>
   </form>
 </div>
 
 <div class="muted-note" style="margin-bottom: 10px;">
-  <span id="prices_counter_text">Showing <strong>{{ prices|length }}</strong> recorded prices{% if query %} matching "<em>{{ query }}</em>"{% endif %}{% if selected_commodity %} for <strong>{{ selected_commodity }}</strong>{% endif %}</span>
+  <span id="prices_counter_text" data-total-count="{{ total_count }}">Showing {% if total_count > prices|length %}latest <strong>{{ prices|length }}</strong> of <strong>{{ "{:,}".format(total_count) }}</strong>{% else %}<strong>{{ prices|length }}</strong>{% endif %} recorded prices{% if query %} matching "<em>{{ query }}</em>"{% endif %}{% if selected_commodity %} for <strong>{{ selected_commodity }}</strong>{% endif %}{% if total_count > prices|length %} (use Filter to search all records){% endif %}</span>
 </div>
 
 {% if prices %}
@@ -90,10 +99,10 @@
     <table class="price-table table-stackable" id="prices_table">
       <thead>
         <tr>
-          <th scope="col">Market / Mandi</th>
-          <th scope="col">Commodity</th>
-          <th scope="col" class="sortable" aria-sort="none" onclick="sortPricesTable(2, 'str', this)">Recorded Date</th>
-          <th scope="col" class="num sortable" aria-sort="none" onclick="sortPricesTable(3, 'num', this)">Modal Price (&#8377;/qt)</th>
+          <th scope="col">{{ t("col_market") }}</th>
+          <th scope="col">{{ t("col_commodity") }}</th>
+          <th scope="col" class="sortable" aria-sort="none" onclick="sortPricesTable(2, 'str', this)">{{ t("col_date") }}</th>
+          <th scope="col" class="num sortable" aria-sort="none" onclick="sortPricesTable(3, 'num', this)">{{ t("col_modal") }}</th>
         </tr>
       </thead>
       <tbody id="prices_table_body">
@@ -178,27 +187,42 @@
         strongComm.textContent = comm;
         counter.appendChild(strongComm);
       }
+      var totalCount = parseInt(counter.getAttribute('data-total-count') || '0', 10);
+      if (totalCount > rows.length) {
+        counter.appendChild(document.createTextNode(' (from latest ' + rows.length + ' of ' + totalCount.toLocaleString() + ' — press Filter to search all)'));
+      }
     }
 
     var emptyRow = document.getElementById('prices_live_empty_row');
     if (emptyRow) {
       emptyRow.style.display = (visibleCount === 0) ? '' : 'none';
     }
+    var resetBtn = document.getElementById('prices_reset_btn');
+    if (resetBtn) {
+      resetBtn.style.display = (q || commLower) ? '' : 'none';
+    }
   }
 
   function sortPricesTable(colIdx, type, thEl) {
     var tbody = document.getElementById('prices_table_body');
     if (!tbody) return;
+    var rows = Array.prototype.slice.call(tbody.querySelectorAll('tr.price-row'));
+    rows.forEach(function(r, idx) {
+      if (!r.hasAttribute('data-orig-idx')) r.setAttribute('data-orig-idx', String(idx));
+    });
+
     var current = thEl.getAttribute('aria-sort') || 'none';
-    var dir = (current === 'ascending') ? 'descending' : 'ascending';
+    var dir = current === 'none' ? 'ascending' : (current === 'ascending' ? 'descending' : 'none');
 
     thEl.parentNode.querySelectorAll('th.sortable').forEach(function(th) {
       th.setAttribute('aria-sort', 'none');
     });
     thEl.setAttribute('aria-sort', dir);
 
-    var rows = Array.prototype.slice.call(tbody.querySelectorAll('tr.price-row'));
     rows.sort(function(a, b) {
+      if (dir === 'none') {
+        return parseInt(a.getAttribute('data-orig-idx'), 10) - parseInt(b.getAttribute('data-orig-idx'), 10);
+      }
       var av = type === 'num' ? parseFloat(a.getAttribute('data-price') || '0') : (a.getAttribute('data-date') || '');
       var bv = type === 'num' ? parseFloat(b.getAttribute('data-price') || '0') : (b.getAttribute('data-date') || '');
       if (av < bv) return dir === 'ascending' ? -1 : 1;
