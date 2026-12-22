@@ -5,8 +5,8 @@
 {% block content %}
 <div class="page-header">
   <div>
-    <h1>Post Crop Listing</h1>
-    <p>List harvest lots directly to verified regional buyers without middleman commission.</p>
+    <h1>{{ t("post_listing_title") }}</h1>
+    <p>{{ t("post_listing_sub") }}</p>
   </div>
   <div>
     <a href="{{ url_for('listings') }}" class="btn btn-secondary">
@@ -15,7 +15,7 @@
   </div>
 </div>
 
-<div class="form-narrow-container">
+<div class="form-page-layout">
   <div class="card">
     <div class="card-header">
       <h2 class="card-title">New Produce Offering</h2>
@@ -60,11 +60,28 @@
 
       <div style="margin-top: 1.5rem;">
         <button type="submit" class="btn btn-primary btn-block">
-          Publish Crop Listing
+          {{ t("publish_listing_btn") }}
         </button>
       </div>
     </form>
     </div>
   </div>
+
+  <aside class="card guide-card">
+    <div class="card-header">
+      <h3 class="card-title">Listing Guidelines</h3>
+    </div>
+    <div class="card-body">
+      <ul class="guide-list">
+        <li><strong>Check Mandi Rates first:</strong> Compare your asking rate with regional mandi prices and government MSP before publishing.</li>
+        <li><strong>Whole-rupee pricing:</strong> Enter your expected rate per quintal in whole rupees for clean buyer proposals.</li>
+        <li><strong>Phone privacy:</strong> Your mobile number stays hidden until both sides confirm a deal within the 7-day window.</li>
+        <li><strong>Realistic validity:</strong> Perishable crops like Tomato and Onion should use shorter expiry dates.</li>
+      </ul>
+      <div style="margin-top: 16px;">
+        <a href="{{ url_for('prices') }}" class="btn btn-secondary btn-sm btn-block">Check Today's Mandi Rates</a>
+      </div>
+    </div>
+  </aside>
 </div>
 {% endblock %}

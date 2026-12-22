@@ -41,6 +41,7 @@
             <th scope="col">Role</th>
             <th scope="col">Phone</th>
             <th scope="col">Password</th>
+            <th scope="col" class="num">Quick Fill</th>
           </tr>
         </thead>
         <tbody>
@@ -48,20 +49,31 @@
             <td>Farmer (किसान)</td>
             <td><code>9876543210</code></td>
             <td><code>farmer123</code></td>
+            <td class="num"><button type="button" class="btn btn-sm btn-secondary" onclick="fillDemo('9876543210','farmer123')">Use</button></td>
           </tr>
           <tr>
             <td>Buyer (व्यापारी)</td>
             <td><code>9876543211</code></td>
             <td><code>buyer123</code></td>
+            <td class="num"><button type="button" class="btn btn-sm btn-secondary" onclick="fillDemo('9876543211','buyer123')">Use</button></td>
           </tr>
           <tr>
             <td>Admin (प्रबंधक)</td>
             <td><code>9999999999</code></td>
             <td><code>admin123</code></td>
+            <td class="num"><button type="button" class="btn btn-sm btn-secondary" onclick="fillDemo('9999999999','admin123')">Use</button></td>
           </tr>
         </tbody>
       </table>
     </div>
   </div>
 </div>
+<script>
+  function fillDemo(phone, pass) {
+    var p = document.getElementById('phone');
+    var pw = document.getElementById('password');
+    if (p) p.value = phone;
+    if (pw) pw.value = pass;
+  }
+</script>
 {% endblock %}

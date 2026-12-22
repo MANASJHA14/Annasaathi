@@ -10,7 +10,6 @@ from i18n import STR, t
 
 T0 = lg.parse("2026-01-01T10:00:00")
 
-
 def mkdb():
     conn = lg.connect(":memory:")
     with open(os.path.join(ROOT, "schema.sql"), encoding="utf-8") as f:
@@ -61,6 +60,37 @@ class DealFlow(unittest.TestCase):
         lg.accept_deal(c, 1, 2, quantity_quintal=10, mandi_modal=2000)
         d = c.execute("SELECT status, flagged, flag_reason FROM deals WHERE id=1").fetchone()
         self.assertEqual((d["status"], d["flagged"], d["flag_reason"]), ("Confirmed", 1, "price_outlier"))
+
+    def test_accept_closes_open_listing_and_updates_farmer_response(self):
+        c = mkdb(); contacted(c)
+        c.execute("INSERT INTO contact_requests(listing_id, buyer_id, created_at) VALUES (1,2,?)", (lg.iso(T0),))
+        lg.propose_deal(c, 1, 2, 24000, T0 + timedelta(hours=1))
+        self.assertIsNone(c.execute("SELECT responded_at FROM contact_requests WHERE listing_id=1 AND buyer_id=2").fetchone()[0])
+        lg.accept_deal(c, 1, 1, now=T0 + timedelta(hours=2))
+        self.assertEqual(c.execute("SELECT status FROM listings WHERE id=1").fetchone()[0], "closed")
+        self.assertIsNotNone(c.execute("SELECT responded_at FROM contact_requests WHERE listing_id=1 AND buyer_id=2").fetchone()[0])
+
+    def test_perishable_override_recommends_sell_now(self):
+        self.assertEqual(lg.recommend_action(1000, 2500, shelf_life_days=5), "Sell now")
+        self.assertEqual(lg.recommend_action(1000, 2500, shelf_life_days=365), "Wait")
+
+    def test_custom_window_days_and_competing_deal_autoclose(self):
+        c = mkdb()
+        contacted(c, deal_id=1, buyer=2, at=T0)
+        contacted(c, deal_id=2, buyer=3, at=T0)
+        # Buyer 2 sets a 2-day window; buyer 3 keeps default 7 days
+        lg.propose_deal(c, 1, 2, 24000, T0, window_days=2)
+        lg.propose_deal(c, 2, 3, 25000, T0)
+        self.assertEqual(lg.sweep_expired(c, T0 + timedelta(days=2)), 1)
+        d1 = c.execute("SELECT status, blame, window_days FROM deals WHERE id=1").fetchone()
+        self.assertEqual((d1["status"], d1["blame"], d1["window_days"]), ("Expired", "farmer", 2))
+        self.assertEqual(c.execute("SELECT status FROM deals WHERE id=2").fetchone()[0], "Proposed")
+        # Accepting competing offer closes any remaining open deal without blame
+        c.execute("DELETE FROM deals WHERE id=1")
+        contacted(c, deal_id=3, buyer=2, at=T0 + timedelta(days=3))
+        lg.accept_deal(c, 2, 1, now=T0 + timedelta(days=4))
+        d3 = c.execute("SELECT status, blame FROM deals WHERE id=3").fetchone()
+        self.assertEqual((d3["status"], d3["blame"]), ("Expired", None))
 
 
 class Expiry(unittest.TestCase):
@@ -216,6 +246,138 @@ class RouteSmoke(unittest.TestCase):
         for url in ["/", "/prices", "/listings", "/dealers", "/login", "/register", "/privacy"]:
             r = self.client.get(url)
             self.assertEqual(r.status_code, 200, f"GET {url} returned {r.status_code}")
+
+    def test_hindi_toggle_translates_home_page(self):
+        r = self.client.get("/lang/hi", follow_redirects=True)
+        self.assertEqual(r.status_code, 200)
+        html = r.get_data(as_text=True)
+        self.assertIn("मंडी भाव", html)
+        self.assertIn("सौदा कैसे होता है", html)
+
+    def test_error_page_admin_trust_and_dealers_phone(self):
+        r404 = self.client.get("/nonexistent-page-xyz")
+        self.assertEqual(r404.status_code, 404)
+        self.assertIn("404 Page Not Found", r404.get_data(as_text=True))
+
+        adm_trust = self.client.get("/trust/999").get_data(as_text=True)
+        self.assertIn("Administrative Oversight Account", adm_trust)
+        self.assertNotIn("Score Breakdown Components", adm_trust)
+
+        t1 = self.client.get("/trust/1").get_data(as_text=True)
+        self.assertNotIn("`log10", t1)
+
+        dlr = self.client.get("/dealers").get_data(as_text=True)
+        self.assertNotIn("&bull;&bull;&bull;&bull;&bull;", dlr)
+
+    def test_dealer_token_reply_and_farmer_listing_guard(self):
+        import app as flask_app
+        import seed
+        with tempfile.TemporaryDirectory() as tmpdir:
+            tmp_db = os.path.join(tmpdir, "t.db")
+            orig_db, orig_seed = flask_app.DB_PATH, seed.DB_PATH
+            flask_app.DB_PATH = tmp_db
+            seed.DB_PATH = tmp_db
+            seed.main()
+            seed.DB_PATH = orig_seed
+            try:
+                cl = self.app.test_client()
+                # Farmer logs in (CSRF disabled in RouteSmoke setUp, but let's pass valid session via login)
+                with cl.session_transaction() as sess:
+                    sess["uid"] = 1
+                    sess["role"] = "farmer"
+                    sess["name"] = "Ramesh Kumar (Farmer)"
+                list_html = cl.get("/listings").get_data(as_text=True)
+                self.assertIn("Your Listing", list_html)
+
+                # Dealer opens valid 48h token link and submits response
+                dl = self.app.test_client()
+                n_html = dl.get("/notice/1?token=demo-token-sharma-agro-123").get_data(as_text=True)
+                self.assertIn("Dealer Response Form (48-Hour Window)", n_html)
+                # Extract CSRF token
+                import re
+                m = re.search(r'name="_csrf" value="([^"]+)"', n_html)
+                csrf_tok = m.group(1) if m else ""
+                rep = dl.post(
+                    "/notice/1/reply",
+                    data={"_csrf": csrf_tok, "token": "demo-token-sharma-agro-123", "dealer_response": "Replacement batch issued."},
+                    follow_redirects=True,
+                )
+                self.assertEqual(rep.status_code, 200)
+                self.assertIn("Replacement batch issued.", rep.get_data(as_text=True))
+            finally:
+                flask_app.DB_PATH = orig_db
+
+    def test_relationship_memory_and_admin_moderation_flows(self):
+        import re
+        import app as flask_app
+        import seed
+        with tempfile.TemporaryDirectory() as tmpdir:
+            tmp_db = os.path.join(tmpdir, "t2.db")
+            orig_db, orig_seed = flask_app.DB_PATH, seed.DB_PATH
+            flask_app.DB_PATH = tmp_db
+            seed.DB_PATH = tmp_db
+            seed.main()
+            seed.DB_PATH = orig_seed
+            try:
+                # 1. Buyer 101 sees prior deal history with Farmer 1 on /listings and /trust/1, and no history with Farmer 201
+                bc = self.app.test_client()
+                with bc.session_transaction() as sess:
+                    sess["uid"] = 101
+                    sess["role"] = "buyer"
+                    sess["name"] = "Suresh Traders (Buyer)"
+                blist = bc.get("/listings").get_data(as_text=True)
+                self.assertIn("2 past deals with you", blist)
+                self.assertIn("Open Deal #13", blist)
+
+                trust1 = bc.get("/trust/1").get_data(as_text=True)
+                self.assertIn("Your Deal History with Ramesh Kumar", trust1)
+                self.assertIn("Score Formula:", trust1)
+
+                trust202 = bc.get("/trust/202").get_data(as_text=True)
+                self.assertIn("Your Deal History with Brijesh Singh", trust202)
+
+                # 2. Prices marketplace bridge
+                phtml = bc.get("/prices?commodity=Wheat").get_data(as_text=True)
+                self.assertIn("Latest Wheat rate", phtml)
+
+                # 3. Admin KPI + Clear Flag & Record Dispute
+                ac = self.app.test_client()
+                with ac.session_transaction() as sess:
+                    sess["uid"] = 999
+                    sess["role"] = "admin"
+                    sess["name"] = "System Administrator"
+                adm = ac.get("/admin").get_data(as_text=True)
+                self.assertIn("Open Crop Lots", adm)
+                self.assertIn("Flagged Deals to Review", adm)
+                m = re.search(r'name="_csrf" value="([^"]+)"', adm)
+                csrf_tok = m.group(1) if m else ""
+                clr = ac.post("/admin/deal/4/clear", data={"_csrf": csrf_tok}, follow_redirects=True)
+                self.assertEqual(clr.status_code, 200)
+                self.assertIn("Flag on Deal #4 has been cleared.", clr.get_data(as_text=True))
+
+                adm2 = ac.get("/admin").get_data(as_text=True)
+                m2 = re.search(r'name="_csrf" value="([^"]+)"', adm2)
+                csrf2 = m2.group(1) if m2 else ""
+                disp_r = ac.post("/admin/deal/14/dispute", data={"_csrf": csrf2, "against": "buyer", "reason": "Confirmed outlier"}, follow_redirects=True)
+                self.assertEqual(disp_r.status_code, 200)
+                self.assertIn("Dispute recorded for Deal #14", disp_r.get_data(as_text=True))
+
+                # 4. Deal Timeline Detail page (/deal/<id>)
+                fc = self.app.test_client()
+                with fc.session_transaction() as sess:
+                    sess["uid"] = 1
+                    sess["role"] = "farmer"
+                    sess["name"] = "Ramesh Kumar"
+                dd = fc.get("/deal/1")
+                self.assertEqual(dd.status_code, 200)
+                dd_html = dd.get_data(as_text=True)
+                self.assertIn("Deal Timeline", dd_html)
+                self.assertIn("Deal confirmed &amp; contacts unlocked", dd_html)
+                # Buyer 101 cannot inspect Deal #2 (farmer 1 & buyer 102)
+                dd_unauth = bc.get("/deal/2", follow_redirects=True)
+                self.assertIn("You do not have permission to view this deal.", dd_unauth.get_data(as_text=True))
+            finally:
+                flask_app.DB_PATH = orig_db
 
 
 if __name__ == "__main__":

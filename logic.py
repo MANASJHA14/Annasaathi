@@ -31,7 +31,6 @@ OFFSET = timedelta(0)         # simulated clock offset for admin time-advancemen
 class DealError(Exception): pass
 class UploadError(Exception): pass
 
-
 # ------------------------------------------------------------------ time and DB helpers
 def now_():
     return datetime.now(timezone.utc).replace(tzinfo=None, microsecond=0) + OFFSET
@@ -82,17 +81,29 @@ def _deal(conn, deal_id, user_id):
     return d
 
 
-def propose_deal(conn, deal_id, user_id, value, now=None):
-    """Propose (or counter-propose) an agreed value in whole rupees."""
+def propose_deal(conn, deal_id, user_id, value, now=None, window_days=None):
+    """Propose (or counter-propose) an agreed value in whole rupees, optionally setting a 1-7 day confirmation window."""
     now = now or now_()
     if not isinstance(value, int) or isinstance(value, bool) or value <= 0:
         raise DealError("Enter the value as a whole number of rupees.")
+    if window_days is not None:
+        if not isinstance(window_days, int) or isinstance(window_days, bool) or not (1 <= window_days <= DEAL_WINDOW_DAYS):
+            raise DealError(f"Confirmation window must be between 1 and {DEAL_WINDOW_DAYS} days.")
     with tx(conn):
         d = _deal(conn, deal_id, user_id)
         if d["status"] not in ("Contacted", "Proposed"):
             raise DealError(f"This deal is already {d['status']}.")
-        conn.execute("UPDATE deals SET status='Proposed', proposed_value=?, proposed_by=?, proposed_at=? WHERE id=?",
-                     (value, user_id, iso(now), deal_id))
+        if window_days is not None:
+            conn.execute("UPDATE deals SET status='Proposed', proposed_value=?, proposed_by=?, proposed_at=?, window_days=? WHERE id=?",
+                         (value, user_id, iso(now), window_days, deal_id))
+        else:
+            conn.execute("UPDATE deals SET status='Proposed', proposed_value=?, proposed_by=?, proposed_at=? WHERE id=?",
+                         (value, user_id, iso(now), deal_id))
+        if user_id == d["farmer_id"]:
+            conn.execute(
+                "UPDATE contact_requests SET responded_at=? WHERE listing_id=? AND buyer_id=? AND responded_at IS NULL",
+                (iso(now), d["listing_id"], d["buyer_id"]),
+            )
 
 
 def accept_deal(conn, deal_id, user_id, quantity_quintal=None, mandi_modal=None, now=None):
@@ -111,18 +122,43 @@ def accept_deal(conn, deal_id, user_id, quantity_quintal=None, mandi_modal=None,
                            "WHERE id=? AND status='Proposed'", (iso(now), flagged, reason, deal_id))
         if cur.rowcount != 1:
             raise DealError("This deal was just handled.")
+        if user_id == d["farmer_id"]:
+            conn.execute(
+                "UPDATE contact_requests SET responded_at=? WHERE listing_id=? AND buyer_id=? AND responded_at IS NULL",
+                (iso(now), d["listing_id"], d["buyer_id"]),
+            )
+        conn.execute("UPDATE listings SET status='closed' WHERE id=? AND status='open'", (d["listing_id"],))
+        # Auto-close competing open/proposed deals on the same listing without blaming either party
+        others = conn.execute(
+            "SELECT id FROM deals WHERE listing_id=? AND id!=? AND status IN ('Contacted','Proposed')",
+            (d["listing_id"], deal_id),
+        ).fetchall()
+        for other in others:
+            conn.execute(
+                "UPDATE deals SET status='Expired', expired_at=?, blame=NULL, flagged=0, flag_reason=NULL WHERE id=?",
+                (iso(now), other["id"]),
+            )
+            audit(conn, "system", "close_competing_deal", "deal", other["id"], f"Lot sold via Deal #{deal_id}", now)
         return d["proposed_value"]
 
 
 def sweep_expired(conn, now=None):
-    """Expire stale deals. Call before every read of deals, scores or the Admin queue. Idempotent."""
+    """Expire stale deals based on each deal's window_days (default 7). Idempotent."""
     now = now or now_()
-    limit = iso(now - timedelta(days=DEAL_WINDOW_DAYS))
     n = 0
     with tx(conn):
-        stale = conn.execute("SELECT id, farmer_id, proposed_by, status FROM deals WHERE "
-                             "(status='Contacted' AND contacted_at <= ?) OR (status='Proposed' AND proposed_at <= ?)", (limit, limit)).fetchall()
-        for d in stale:
+        active = conn.execute(
+            "SELECT id, farmer_id, proposed_by, status, contacted_at, proposed_at, COALESCE(window_days, ?) AS win_days "
+            "FROM deals WHERE status IN ('Contacted','Proposed')",
+            (DEAL_WINDOW_DAYS,),
+        ).fetchall()
+        for d in active:
+            ref_ts = d["contacted_at"] if d["status"] == "Contacted" else d["proposed_at"]
+            if not ref_ts:
+                continue
+            limit = iso(now - timedelta(days=int(d["win_days"])))
+            if ref_ts > limit:
+                continue
             if d["status"] == "Contacted":
                 blame = "both"                                         # nobody even proposed a value
             else:
@@ -219,12 +255,15 @@ def calculate_msp(latest_price: int) -> int:
     return msp
 
 
-def recommend_action(latest_price: int, msp: int) -> str:
+def recommend_action(latest_price: int, msp: int, shelf_life_days=None) -> str:
     """Suggest whether the farmer should *Sell now* or *Wait*.
 
-    • If the market price is at least 95 % of the MSP, we advise **Sell now**.
-    • Otherwise, we advise **Wait** for a better price.
+    • Perishable crops (shelf life <= 7 days) always advise **Sell now**.
+    • Otherwise, if the market price is at least 95 % of the MSP, advise **Sell now**.
+    • Otherwise, advise **Wait** for a better price.
     """
+    if shelf_life_days is not None and shelf_life_days <= 7:
+        return "Sell now"
     threshold = int(round(msp * 0.95))
     return "Sell now" if latest_price >= threshold else "Wait"
 

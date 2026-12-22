@@ -7,6 +7,7 @@
   <meta name="description" content="AnnaSaathi — Mandi prices, crop marketplace, input dealer directory, and bilateral trade tracking.">
   <title>{% block title %}{{ t("tagline") }}{% endblock %} - AnnaSaathi</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='components.css') }}">
   {% block extra_head %}{% endblock %}
 </head>
 <body>
@@ -27,8 +28,10 @@
           <a href="{{ url_for('listings') }}" {% if request.endpoint == 'listings' or request.endpoint == 'post_listing' %}class="active" aria-current="page"{% endif %}>{{ t("listings") }}</a>
           <a href="{{ url_for('dealers') }}" {% if request.endpoint == 'dealers' or request.endpoint == 'report_input' %}class="active" aria-current="page"{% endif %}>{{ t("dealers") }}</a>
           {% if session.get('uid') %}
-            <a href="{{ url_for('my_deals') }}" {% if request.endpoint == 'my_deals' %}class="active" aria-current="page"{% endif %}>{{ t("my_deals") }}</a>
-            {% if session.get('role') != 'admin' %}
+            {% if session.get('role') == 'admin' %}
+              <a href="{{ url_for('admin_queue') }}" class="admin-nav-link {% if request.endpoint == 'admin_queue' %}active{% endif %}" {% if request.endpoint == 'admin_queue' %}aria-current="page"{% endif %}>{{ t("admin") }}</a>
+            {% else %}
+              <a href="{{ url_for('my_deals') }}" {% if request.endpoint == 'my_deals' %}class="active" aria-current="page"{% endif %}>{{ t("my_deals") }}</a>
               <a href="{{ url_for('trust_view', user_id=session['uid']) }}" {% if request.endpoint == 'trust_view' %}class="active" aria-current="page"{% endif %}>AgriTrust</a>
             {% endif %}
           {% endif %}
@@ -39,12 +42,7 @@
             {% set uname = session.get('name', 'Account') %}
             {% set urole = session.get('role', '')|title %}
             {% set show_role = urole and (urole.lower() not in uname.lower()) %}
-            {% if session.get('role') == 'admin' %}
-              <span class="nav-user-label">{{ uname }}{% if show_role %} <span class="nav-user-role">({{ urole }})</span>{% endif %}</span>
-              <a href="{{ url_for('admin_queue') }}" class="nav-link-plain admin-nav-link {% if request.endpoint == 'admin_queue' %}active{% endif %}" {% if request.endpoint == 'admin_queue' %}aria-current="page"{% endif %}>{{ t("admin") }}</a>
-            {% else %}
-              <a href="{{ url_for('trust_view', user_id=session['uid']) }}" class="nav-user-label" title="View Your AgriTrust Score">{{ uname }}{% if show_role %} <span class="nav-user-role">({{ urole }})</span>{% endif %}</a>
-            {% endif %}
+            <span class="nav-user-label">{{ uname }}{% if show_role %} <span class="nav-user-role">({{ urole }})</span>{% endif %}</span>
             <form method="POST" action="{{ url_for('logout') }}" style="display:inline; margin: 0;">
                 <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
                 <button type="submit" class="nav-link-plain logout-btn" title="Sign out of account">{{ t("logout") }}</button>
@@ -83,7 +81,19 @@
   <main id="main-content" class="site-main">
     {% block hero %}{% endblock %}
     <div class="container">
-      {% block content %}{% endblock %}
+      {% if error_title %}
+        <div class="card error-state-card">
+          <div class="card-body">
+            <h1 style="margin-bottom: 8px;">{{ error_title }}</h1>
+            <p>{{ error_message }}</p>
+            <div style="margin-top: 16px;">
+              <a href="{{ url_for('index') }}" class="btn btn-primary btn-sm">Return Home</a>
+            </div>
+          </div>
+        </div>
+      {% else %}
+        {% block content %}{% endblock %}
+      {% endif %}
     </div>
   </main>
 
@@ -92,7 +102,7 @@
       <div class="footer-row">
         <div class="footer-left">
           <span class="footer-brand">AnnaSaathi</span>
-          <span class="footer-tagline">Direct trade between farmers and buyers</span>
+          <span class="footer-copy">&copy; 2026</span>
         </div>
         <nav class="footer-links" aria-label="Footer Navigation">
           <a href="{{ url_for('prices') }}">{{ t("prices") }}</a>
@@ -107,7 +117,6 @@
           <a href="{{ url_for('report_input') }}">Report Defect</a>
           <a href="{{ url_for('privacy') }}">{{ t("privacy") }}</a>
         </nav>
-        <div class="footer-copy">&copy; 2026 AnnaSaathi</div>
       </div>
     </div>
   </footer>
@@ -132,7 +141,26 @@
               if (toast && toast.parentNode) toast.remove();
             }, 180);
           }
-        }, 4500);
+        }, 2200);
+      });
+      document.querySelectorAll('form[method="POST"], form[method="post"]').forEach(function (form) {
+        form.addEventListener("submit", function (e) {
+          var btn = e.submitter || form.querySelector('button[type="submit"]:not([disabled])');
+          if (btn && btn.tagName === "BUTTON") {
+            setTimeout(function () {
+              btn.disabled = true;
+              btn.style.opacity = "0.7";
+            }, 0);
+          }
+        });
+      });
+      window.addEventListener("pageshow", function (event) {
+        if (event.persisted) {
+          document.querySelectorAll('form button[type="submit"][disabled]').forEach(function (btn) {
+            btn.disabled = false;
+            btn.style.opacity = "";
+          });
+        }
       });
     })();
   </script>

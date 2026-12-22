@@ -5,8 +5,8 @@
 {% block content %}
 <div class="page-header">
   <div>
-    <h1>AgriTrust Reputation Score</h1>
-    <p>Reliability score based on verified transaction history.</p>
+    <h1>{{ t("trust_page_title") }}</h1>
+    <p>{{ t("trust_page_sub") }}</p>
   </div>
 </div>
 
@@ -33,7 +33,7 @@
               {% else %}
                 <span class="badge badge-neutral">{{ score_info.label }}</span>
               {% endif %}
-              <span class="cell-muted">&bull; Backed by {{ score_info.backed_by }} unique counterparty{{ 's' if score_info.backed_by != 1 else '' }}</span>
+              <span class="cell-muted">&bull; Backed by {{ score_info.backed_by }} unique {{ 'counterparty' if score_info.backed_by == 1 else 'counterparties' }}</span>
             {% endif %}
           </div>
         </div>
@@ -49,40 +49,188 @@
         </div>
       {% elif target_user.role == 'buyer' %}
         <div>
-          <a href="{{ url_for('my_deals') }}" class="btn btn-secondary">Review Bilateral Deals</a>
+          <a href="{{ url_for('my_deals') }}" class="btn btn-secondary">View My Deals</a>
         </div>
       {% endif %}
     </div>
+
+    {% if target_user.role != 'admin' %}
+      <div class="formula-strip">
+        <strong>Score Formula:</strong>
+        <span>70 &times; Reliability ({{ "%.2f"|format(score_info.C) if score_info.C is not none else "0.50 baseline" }})</span>
+        <span>+ 30 &times; Responsiveness ({{ "%.2f"|format(score_info.R_used) if score_info.R_used is not none else "0.50 baseline" }})</span>
+        <span>&minus; Disputes ({{ disputes_lost * 10 }})</span>
+        <strong>= {{ score_val if score_val is not none else "50.0 (New)" }} / 100</strong>
+      </div>
+    {% endif %}
   </div>
 </div>
 
-<h2 class="section-title">Score Breakdown Components</h2>
+{% if pair_summary is not none %}
+  <div class="card relationship-card" style="margin-bottom: 24px;">
+    <div class="card-header" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
+      <div>
+        <h3 class="card-title">Your Deal History with {{ target_user.name }}</h3>
+        <p class="card-subtitle">Your past and active deals with this trader.</p>
+      </div>
+      {% if pair_summary.total > 0 %}
+        <a href="{{ url_for('my_deals') }}" class="btn btn-sm btn-secondary">Open My Deals &rarr;</a>
+      {% endif %}
+    </div>
+    <div class="card-body">
+      {% if pair_summary.total > 0 %}
+        <div class="relationship-stats">
+          <div class="rel-stat">
+            <span class="rel-num">{{ pair_summary.confirmed }}</span>
+            <span class="rel-label">Confirmed Deals</span>
+          </div>
+          <div class="rel-stat">
+            <span class="rel-num">{{ pair_summary.active }}</span>
+            <span class="rel-label">Active Negotiations</span>
+          </div>
+          <div class="rel-stat">
+            <span class="rel-num">{{ pair_summary.expired }}</span>
+            <span class="rel-label">Expired</span>
+          </div>
+          <div class="rel-stat">
+            <span class="rel-num">&#8377;{{ "{:,}".format(pair_summary.total_value) }}</span>
+            <span class="rel-label">Confirmed Volume</span>
+          </div>
+        </div>
+        <div class="relationship-chips">
+          {% for pd in pair_deals[:5] %}
+            <a href="{{ url_for('deal_detail', deal_id=pd.id) }}" class="rel-deal-chip">
+              <strong>Deal #{{ pd.id }}</strong> &bull; {{ pd.crop }} ({{ pd.quantity_quintal }} qt) &bull;
+              {% if pd.status == 'Confirmed' %}
+                &#8377;{{ "{:,}".format(pd.agreed_value) }} (Confirmed)
+              {% else %}
+                {{ pd.status }}
+              {% endif %}
+            </a>
+          {% endfor %}
+        </div>
+      {% else %}
+        <p style="margin: 0;">
+          You have not dealt with <strong>{{ target_user.name }}</strong> yet. Review their verified deals and vouchers below before proposing a price.
+        </p>
+      {% endif %}
+    </div>
+  </div>
+{% endif %}
+
+{% if target_user.role != 'admin' %}
+<h2 class="section-title">How This Score Breaks Down</h2>
 
 <div class="pillars-grid">
   <div class="pillar-card">
-    <h3 class="pillar-title">Reliability Factor (70% Weight)</h3>
-    <p class="pillar-desc">Measures completed transaction history with logarithmic value weighting across unique trading partners.</p>
+    <h3 class="pillar-title">Track Record (70% Weight)</h3>
+    <p class="pillar-desc">Built from completed deals across different trading partners — repeat deals with one person can't inflate it.</p>
     <div class="pillar-metric">
       Reliability Index (C): {{ "%.2f"|format(score_info.C) if score_info.C is not none else "0.50 (Baseline)" }}
     </div>
   </div>
 
   <div class="pillar-card">
-    <h3 class="pillar-title">Responsiveness (30% Weight)</h3>
-    <p class="pillar-desc">Response rate to bilateral price proposals within the 24-hour response window.</p>
+    <h3 class="pillar-title">24-Hour Reply Speed (30% Weight)</h3>
+    {% if target_user.role == 'buyer' %}
+      <p class="pillar-desc">
+        {% if rec > 0 %}
+          Replies within 24 hours on deal requests ({{ ans }}/{{ rec }} on time).
+        {% else %}
+          Starts at a neutral 50% baseline until timed buyer-side replies are recorded.
+        {% endif %}
+      </p>
+    {% else %}
+      <p class="pillar-desc">Replies within 24 hours when buyers contact them about a crop lot ({{ ans }}/{{ rec }} answered on time).</p>
+    {% endif %}
     <div class="pillar-metric">
       24h Response Rate (R): {{ "%.0f%%"|format(score_info.R * 100) if score_info.R is not none else "50% (Neutral Baseline)" }}
     </div>
   </div>
 
   <div class="pillar-card">
-    <h3 class="pillar-title">Dispute Deductions</h3>
-    <p class="pillar-desc">Direct penalty (-10 points per occurrence) for formal quality or trade grievances upheld against the account.</p>
+    <h3 class="pillar-title">Dispute Penalties</h3>
+    <p class="pillar-desc">Each upheld trade or quality dispute deducts 10 points from the trader's score.</p>
     <div class="pillar-metric {% if disputes_lost > 0 %}pillar-metric-danger{% endif %}">
       Disputes Lost (D): {{ disputes_lost }} ({{ "-%d pts"|format(disputes_lost * 10) if disputes_lost > 0 else "0 deductions" }})
     </div>
   </div>
 </div>
+
+{% if vouchers_enriched %}
+  <h2 class="section-title">Counterparty Vouchers ({{ vouchers_enriched|length }})</h2>
+  <div class="table-wrap">
+    <div class="table-scroll">
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">Trading Partner</th>
+            <th scope="col">Role</th>
+            <th scope="col" class="num">Network Diversity Weight</th>
+            <th scope="col" class="num">Successful Weight (S)</th>
+            <th scope="col" class="num">Fault Weight (F)</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for v in vouchers_enriched %}
+            <tr>
+              <td><a href="{{ url_for('trust_view', user_id=v.id) }}" class="cell-strong">{{ v.name }}</a></td>
+              <td class="cell-muted" style="text-transform: capitalize;">{{ v.role }}</td>
+              <td class="num">{{ "%.2f"|format(v.weight) }}</td>
+              <td class="num" style="color: var(--green); font-weight: 600;">{{ "%.2f"|format(v.S) }}</td>
+              <td class="num" style="{% if v.F > 0 %}color: var(--red); font-weight: 600;{% endif %}">{{ "%.2f"|format(v.F) }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+{% endif %}
+
+{% if history_rows %}
+  <h2 class="section-title">Verified Deal Track Record</h2>
+  <div class="table-wrap">
+    <div class="table-scroll">
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">Deal #</th>
+            <th scope="col">Crop</th>
+            <th scope="col">Counterparty</th>
+            <th scope="col" class="num">Value (&#8377;)</th>
+            <th scope="col">Outcome</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for h in history_rows %}
+            {% set is_f = (h.farmer_id == target_user.id) %}
+            {% set cp_id = h.buyer_id if is_f else h.farmer_id %}
+            {% set cp_name = h.buyer_name if is_f else h.farmer_name %}
+            <tr>
+              <td class="cell-strong">
+                {% if session.get('role') == 'admin' or session.get('uid') in (h.farmer_id, h.buyer_id) %}
+                  <a href="{{ url_for('deal_detail', deal_id=h.id) }}">#{{ h.id }}</a>
+                {% else %}
+                  #{{ h.id }}
+                {% endif %}
+              </td>
+              <td>{{ h.crop }} <span class="cell-muted">({{ h.quantity_quintal }} qt)</span></td>
+              <td><a href="{{ url_for('trust_view', user_id=cp_id) }}">{{ cp_name }}</a></td>
+              <td class="num price-val">&#8377;{{ "{:,}".format(h.agreed_value or h.proposed_value or 0) }}</td>
+              <td>
+                {% if h.status == 'Confirmed' %}
+                  <span class="badge badge-success">Confirmed</span>
+                {% else %}
+                  <span class="badge badge-danger">Expired{% if h.blame %} ({{ h.blame }}){% endif %}</span>
+                {% endif %}
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+{% endif %}
 
 <div class="card">
   <div class="card-header">
@@ -90,13 +238,23 @@
   </div>
   <div class="card-body">
     <p class="muted-note" style="margin-bottom: 10px;">
-      Instead of simple subjective 5-star ratings that are prone to manipulation, AgriTrust calculates reputation algorithmically from confirmed transactions:
+      Instead of subjective 5-star ratings that can be easily biased or gamed, AgriTrust computes reputation from verified deal records:
     </p>
     <ul class="policy-list" style="margin-bottom: 0;">
-      <li>Repeated transactions with the same counterparty count once toward counterparty diversity.</li>
-      <li>Transaction scale is logarithmically factored to reflect verified commercial experience.</li>
-      <li>New participants start with a neutral Bayesian baseline rather than zero or inflated scores.</li>
+      <li>Repeated deals with the same partner only count as one unique voucher toward diversity weight.</li>
+      <li>Deal value is logarithmically weighted (<code>log10(value + 1)</code>) so larger verified trades carry proportional trust.</li>
+      <li>New traders start at a neutral Bayesian baseline (<code>50</code>) rather than <code>0</code> or an inflated <code>100</code>.</li>
     </ul>
   </div>
 </div>
+{% else %}
+<div class="card">
+  <div class="card-header">
+    <h3 class="card-title">Administrative Oversight Account</h3>
+  </div>
+  <div class="card-body">
+    <p style="margin: 0;">System Administrator accounts moderate price outliers, quality grievances, and formal disputes. They do not participate in buying or selling and do not hold a trader AgriTrust score.</p>
+  </div>
+</div>
+{% endif %}
 {% endblock %}

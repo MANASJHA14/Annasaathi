@@ -60,4 +60,20 @@
     </div>
   </div>
 </div>
+
+<script>
+  (function () {
+    var roleEl = document.getElementById("role");
+    var fpoGroup = document.getElementById("fpo-group");
+    var fpoInput = document.getElementById("fpo_name");
+    if (!roleEl || !fpoGroup) return;
+    function syncFpo() {
+      var isFarmer = roleEl.value === "farmer";
+      fpoGroup.style.display = isFarmer ? "" : "none";
+      if (!isFarmer && fpoInput) fpoInput.value = "";
+    }
+    roleEl.addEventListener("change", syncFpo);
+    syncFpo();
+  })();
+</script>
 {% endblock %}

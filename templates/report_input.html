@@ -5,12 +5,12 @@
 {% block content %}
 <div class="page-header">
   <div>
-    <h1>Report Defective Agricultural Input</h1>
-    <p>File a quality notice for defective seeds, fertilizers, or agrochemicals.</p>
+    <h1>{{ t("report_title") }}</h1>
+    <p>{{ t("report_sub") }}</p>
   </div>
 </div>
 
-<div class="form-narrow-container" style="max-width: 640px;">
+<div class="form-page-layout">
   <div class="card">
     <div class="card-header">
       <h2 class="card-title">Quality Grievance Notice Form</h2>
@@ -20,17 +20,17 @@
     </div>
 
     <div class="card-body">
-    <form method="POST" action="{{ url_for('report_input') }}" id="report_input_form" novalidate>
+    <form method="POST" action="{{ url_for('report_input') }}" id="report_input_form" enctype="multipart/form-data" novalidate>
       <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
 
       <!-- Interactive Searchable Dealer Selector -->
       <div class="form-group dealer-search-group">
-        <label for="dealer_search_box">Select Input Dealer (from verified directory): *</label>
+        <label for="dealer_search_box">Input Dealer *</label>
         <div class="input-with-clear">
           <input
             type="text"
             id="dealer_search_box"
-            placeholder="Type any letter to search store or district (e.g. 'si', 'sharma', 'modi')..."
+            placeholder="Search store name or district (e.g. sharma, kisan, ghaziabad)..."
             autocomplete="off"
             required
             aria-autocomplete="list"
@@ -46,7 +46,7 @@
         </div>
         <input type="hidden" name="dealer_id" id="dealer_id_input" value="{{ preselected_dealer_id or '' }}">
         <div id="dealer_selection_error" class="form-inline-error" style="display: none;"></div>
-        <small class="form-text" id="dealer_search_hint">Type even a single letter to view matching verified stores.</small>
+        <small class="form-text" id="dealer_search_hint">Pick from the verified list or choose Unlisted Dealer below.</small>
 
         <!-- Dropdown Popup -->
         <div id="dealer_dropdown_panel" class="search-results-dropdown" style="display: none;">
@@ -58,38 +58,44 @@
       </div>
 
       <div class="form-group" id="unlisted-dealer-group" style="display: none;">
-        <label for="dealer_name_free">Unlisted Dealer / Store Name &amp; Locality: *</label>
+        <label for="dealer_name_free">Unlisted Dealer Name &amp; Locality *</label>
         <input type="text" id="dealer_name_free" name="dealer_name_free" placeholder="e.g. Kisan Seva Kendra, Village Chowk">
         <small class="form-text">Will be recorded as self-declared unverified merchant.</small>
       </div>
 
       <div class="form-grid-2">
         <div class="form-group">
-          <label for="manufacturer">Manufacturer / Brand Name: *</label>
+          <label for="manufacturer">Manufacturer / Brand *</label>
           <input type="text" id="manufacturer" name="manufacturer" placeholder="e.g. IFFCO / Bayer / National Seeds" required>
         </div>
 
         <div class="form-group">
-          <label for="product">Product Name &amp; Formulation: *</label>
+          <label for="product">Product Name *</label>
           <input type="text" id="product" name="product" placeholder="e.g. Chlorpyrifos 20% EC" required>
         </div>
       </div>
 
       <div class="form-grid-2">
         <div class="form-group">
-          <label for="invoice_no">Cash Memo / Invoice No: *</label>
+          <label for="invoice_no">Invoice / Cash Memo No. *</label>
           <input type="text" id="invoice_no" name="invoice_no" placeholder="e.g. INV-2026-8812" required>
         </div>
 
         <div class="form-group">
-          <label for="batch_no">Packaging Batch Number: *</label>
+          <label for="batch_no">Batch Number *</label>
           <input type="text" id="batch_no" name="batch_no" placeholder="e.g. B-9042" required>
         </div>
       </div>
 
       <div class="form-group">
-        <label for="complaint">Defect Description &amp; Crop Impact: *</label>
+        <label for="complaint">Issue Description *</label>
         <textarea id="complaint" name="complaint" rows="3" placeholder="Describe germination failure, crop burning, or physical sedimentation observed after application..." required></textarea>
+      </div>
+
+      <div class="form-group">
+        <label for="evidence">Photo Proof (Optional, JPEG/PNG, max 5 MB)</label>
+        <input type="file" id="evidence" name="evidence" accept="image/png,image/jpeg">
+        <small class="form-text">Camera EXIF/GPS metadata is stripped automatically before storing.</small>
       </div>
 
       <div class="form-group callout-box">
@@ -101,13 +107,77 @@
 
       <div style="margin-top: 1.5rem;">
         <button type="submit" class="btn btn-primary btn-block">
-          Generate Quality Notice
+          {{ t("generate_notice_btn") }}
         </button>
       </div>
     </form>
     </div>
   </div>
+
+  <aside class="card guide-card">
+    <div class="card-header">
+      <h3 class="card-title">How Notice Filing Works</h3>
+    </div>
+    <div class="card-body">
+      <ul class="guide-list">
+        <li><strong>Verify Dealer Record:</strong> Search the verified directory first so the notice links directly to the store's AgriTrust record.</li>
+        <li><strong>Keep Cash Memo Handy:</strong> Accurate invoice and batch numbers help the Agricultural Officer trace defective stock.</li>
+        <li><strong>48-Hour Window:</strong> The dealer receives an expiring response link. Unanswered notices automatically escalate to unresolved status.</li>
+        <li><strong>Printable Evidence:</strong> Every submission creates a SHA-256 timestamped notice you can print immediately.</li>
+      </ul>
+      <div style="margin-top: 16px;">
+        <a href="{{ url_for('dealers') }}" class="btn btn-secondary btn-sm btn-block">Browse Input Dealers</a>
+      </div>
+    </div>
+  </aside>
 </div>
+
+{% if my_notices %}
+  <h2 class="section-title">{{ t("my_filed_notices") }} ({{ my_notices|length }})</h2>
+  <div class="table-wrap">
+    <div class="table-scroll">
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">Notice Ref</th>
+            <th scope="col">Dealer / Store</th>
+            <th scope="col">Product &amp; Batch</th>
+            <th scope="col">Filed On</th>
+            <th scope="col">Status</th>
+            <th scope="col" class="num">Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for n in my_notices %}
+            <tr>
+              <td class="cell-strong">AS-QN-{{ n.id }}</td>
+              <td>{{ n.dealer_name or n.dealer_name_free or "Unlisted Store" }}</td>
+              <td>
+                <div class="cell-strong">{{ n.product }}</div>
+                <div class="cell-muted">Batch: {{ n.batch_no }} &bull; Inv: {{ n.invoice_no }}</div>
+              </td>
+              <td class="cell-muted">{{ n.created_at[:16]|replace('T', ' ') }}</td>
+              <td>
+                {% if n.status == 'open' %}
+                  <span class="badge badge-warning">Open (48h Window)</span>
+                {% elif n.status in ('responded', 'closed') %}
+                  <span class="badge badge-success">{{ n.status|title }}</span>
+                {% elif n.status == 'unresolved' %}
+                  <span class="badge badge-danger">Unresolved</span>
+                {% else %}
+                  <span class="badge badge-neutral">{{ n.status|title }}</span>
+                {% endif %}
+              </td>
+              <td class="num">
+                <a href="{{ url_for('view_notice', notice_id=n.id) }}" class="btn btn-sm btn-secondary">View Notice</a>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+{% endif %}
 
 <script>
   const dealersData = [

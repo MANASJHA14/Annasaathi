@@ -10,7 +10,13 @@
   </div>
   <div class="page-header-actions">
     <button onclick="window.print()" class="btn btn-primary">Print Notice</button>
-    <a href="{{ url_for('dealers') }}" class="btn btn-secondary">Return to Directory</a>
+    {% if session.get('role') == 'admin' %}
+      <a href="{{ url_for('admin_queue') }}" class="btn btn-secondary">Back to Admin Queue</a>
+    {% elif session.get('uid') == notice.farmer_id %}
+      <a href="{{ url_for('report_input') }}" class="btn btn-secondary">Back to My Notices</a>
+    {% else %}
+      <a href="{{ url_for('dealers') }}" class="btn btn-secondary">Input Dealers Directory</a>
+    {% endif %}
   </div>
 </div>
 
@@ -25,13 +31,26 @@
       <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;">
         <div>
           <strong>Notice Status:</strong>
-          <span class="badge badge-orange" style="margin-left: 6px;">{{ notice.status|title }}</span>
+          {% if notice.status == 'open' %}
+            <span class="badge badge-warning" style="margin-left: 6px;">Open (48h Window)</span>
+          {% elif notice.status in ('responded', 'closed') %}
+            <span class="badge badge-success" style="margin-left: 6px;">{{ notice.status|title }}</span>
+          {% elif notice.status == 'unresolved' %}
+            <span class="badge badge-danger" style="margin-left: 6px;">Unresolved</span>
+          {% else %}
+            <span class="badge badge-neutral" style="margin-left: 6px;">{{ notice.status|title }}</span>
+          {% endif %}
         </div>
-        <div class="cell-muted">Recorded: {{ notice.created_at }} UTC</div>
+        <div class="cell-muted">Recorded: {{ notice.created_at|ist }}</div>
       </div>
       <div class="cell-muted" style="margin-top: 4px;">
-        48-Hour Dealer Response Window expires on: <strong>{{ notice.token_expires_at }}</strong>
+        48-Hour Dealer Response Window expires on: <strong>{{ notice.token_expires_at|ist }}</strong>
       </div>
+      {% if notice.status == 'open' and not has_valid_token %}
+        <div class="cell-muted no-print" style="margin-top: 6px; font-size: 0.88rem;">
+          Dealer 48h Reply Link: <code>{{ url_for('view_notice', notice_id=notice.id, token=notice.token) }}</code>
+        </div>
+      {% endif %}
     </div>
 
     <div class="table-wrap" style="margin-bottom: 20px;">
@@ -68,6 +87,38 @@
         </tbody>
       </table>
     </div>
+
+    {% if has_image_evidence %}
+      <div class="evidence-preview-box">
+        <div class="evidence-preview-title">Attached Photo Evidence</div>
+        <img src="{{ url_for('notice_evidence', notice_id=notice.id, token=token) if token else url_for('notice_evidence', notice_id=notice.id) }}" alt="Uploaded quality notice evidence" class="evidence-preview-img">
+      </div>
+    {% endif %}
+
+    {% if notice.dealer_response %}
+      <div class="callout-box" style="margin-bottom: 20px; border-left-color: var(--green);">
+        <strong>Dealer Response ({{ notice.responded_at|ist if notice.responded_at else 'Recorded' }})</strong>
+        <p>{{ notice.dealer_response }}</p>
+      </div>
+    {% elif has_valid_token and notice.status == 'open' %}
+      <div class="card no-print" style="margin-bottom: 20px;">
+        <div class="card-header">
+          <h3 class="card-title">Dealer Response Form (48-Hour Window)</h3>
+          <p class="card-subtitle">Submit your official response or batch replacement details below.</p>
+        </div>
+        <div class="card-body">
+          <form method="POST" action="{{ url_for('notice_dealer_reply', notice_id=notice.id) }}">
+            <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+            <input type="hidden" name="token" value="{{ token }}">
+            <div class="form-group">
+              <label for="dealer_response">Official Store Response: *</label>
+              <textarea id="dealer_response" name="dealer_response" rows="3" minlength="5" placeholder="Describe batch verification, replacement offered, or manufacturer inspection..." required></textarea>
+            </div>
+            <button type="submit" class="btn btn-primary">Submit Dealer Response</button>
+          </form>
+        </div>
+      </div>
+    {% endif %}
 
     <div class="callout-box">
       <strong>Reference Information</strong>
