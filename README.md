@@ -24,9 +24,9 @@ In India, small farmers often sell their crops and buy inputs through **informal
 **AnnaSaathi** is a simple web platform that adds a digital trust layer on top of these everyday deals:
 - **Trust Scores:** Public reliability score for dealers and farmers based on past completed deals.
 - **Mandi Rates & MSP:** View daily wholesale prices and government MSP benchmarks before negotiating.
-- **Sell vs Hold Advice:** Simple trend-based recommendations (Rising / Falling / Flat) based on recent market movement.
-- **Deal Tracking:** Record proposed and confirmed deals with mutual confirmation.
-- **Grievance System:** Report defective inputs or wrong prices with photo proof.
+- **Sell Now vs Wait Advice:** Compares latest mandi rates with 95% of MSP, plus a perishable shelf-life override (≤7 days).
+- **Deal Tracking & Timeline:** Card-based negotiations with mutual confirmation, masked phone unlock, and a step-by-step deal timeline (`/deal/<id>`).
+- **Grievance System:** Report defective inputs with invoice, batch number, and EXIF-stripped photo proof (SHA-256 digest).
 
 ---
 
@@ -41,30 +41,31 @@ Weighted, Bayesian reputation score (0–100) for every dealer and farmer on the
 - Formula: `Score = 70 × Reliability + 30 × Responsiveness − Dispute penalty`
 
 ### 2. Mandi Price Viewer + MSP Check
-- Browse today's wholesale modal price for any crop at any mandi (AGMARKNET data)
-- Flags automatically if mandi price < government MSP
-- Season-aware: marks crop as in-season or off-season
+- Browse wholesale modal prices across regional mandis (AGMARKNET data)
+- Displays latest modal rate alongside official government MSP benchmarks
+- Filterable by market name and commodity with sortable date and price columns
 
-### 3. Sell-Now vs Hold Advice
-- Compares 7-day vs 28-day average mandi price trend
-- Labels: **Rising / Falling / Flat** with plain-language advice
-- Shelf-life override: perishables always get "Sell now" regardless of trend
+### 3. Sell Now vs Wait Advice
+- Compares latest mandi modal price against 95% of government MSP
+- Labels: **Sell now** / **Wait** with plain-language guidance
+- Shelf-life override: perishable crops (≤7 days shelf life) always advise "Sell now"
 
 ### 4. Crop Marketplace & Deal Lifecycle
 - Farmers post crop lots; buyers browse and propose a price
-- Private negotiation → acceptance → 7-day confirmation window
-- Missed window auto-expires and counts against trust score
-- Both parties must act — no unilateral manipulation
+- Card-based **Active Negotiations** and **Past Deals** in `My Deals`
+- Click any deal to open its full **Deal Timeline** (`/deal/<id>`) showing listing, negotiation, confirmation, expiry blame, and disputes
+- Missed 7-day window auto-expires and counts against trust score; listing closes on confirmation
+- Personal deal history shown on trader profiles (`Your Deal History with ...`)
 
 ### 5. Input Dealer Directory
-- Browse local dealers by district and crop type
-- Trust score visible before you visit
-- Admin-only registration (no fake dealer accounts)
+- Browse regional dealers by district and address
+- Live AgriTrust score reflecting open and resolved quality notices
+- Curated sample directory (no unverified dealer signups)
 
 ### 6. Evidence-Gated Grievance Reporting
-- Report bad data or defective inputs — must upload photo proof
-- Admin-reviewed before any effect on data
-- Prevents trolling while protecting genuine reporters
+- Report defective inputs with invoice, batch number, and optional photo proof (EXIF/GPS stripped + SHA-256 digest)
+- Generates an expiring 48-hour dealer response link and printable Agricultural Officer notice
+- Unanswered notices escalate automatically to unresolved after 48 hours
 
 ### 7. Bilingual UI (Hindi + English)
 - Full i18n system built in (`i18n.py`)
@@ -77,47 +78,87 @@ Weighted, Bayesian reputation score (0–100) for every dealer and farmer on the
 - No Aadhaar, no biometric data collected
 - Full account deletion available (DPDP Act 2023 compliant)
 
+### 9. Tabbed Admin Moderation Workbench
+- Clickable KPI strip (`Open Crop Lots`, `Flagged Deals`, `Pending Notices`, `Confirmed Trades`)
+- Focused tabs for **Flagged Deals** (cards with `Clear Flag` / `Log Dispute`), **Quality Notices** (`Needs Review` vs `Responded & Closed`), and clickable **Audit Log**
+- Built-in **Demo Clock Simulator** (`+24h` / `+48h`) to demonstrate 7-day expiry and 48-hour notice escalation live
+
+---
+
+## 📸 Screenshots
+
+### Home Page (English & हिंदी)
+![AnnaSaathi Home Page](static/screenshots/home.png)
+![AnnaSaathi Home Page in Hindi](static/screenshots/home_hindi.png)
+
+### Mandi Rates & MSP Advisory
+![Mandi Rates and MSP Advisory](static/screenshots/prices.png)
+
+### Crop Marketplace (with Trust Scores & Prior Deal History)
+![Crop Marketplace](static/screenshots/listings.png)
+
+### My Deals (Active Negotiations & Past Deals)
+![My Deals](static/screenshots/my_deals.png)
+
+### Deal Timeline & Flexible 1–7 Day Deadline
+![Deal Timeline](static/screenshots/deal_timeline.png)
+
+### Input Dealers Directory
+![Input Dealers Directory](static/screenshots/dealers.png)
+
+### Quality Notice (48-Hour Window & SHA-256 Digest)
+![Quality Notice](static/screenshots/notice.png)
+
+### Admin Moderation Workbench
+![Admin Moderation Queue](static/screenshots/admin.png)
+
 ---
 
 ## 🛠 Tech Stack
 
 | Layer | Technology |
 |-------|-----------|
-| Backend | Python 3.10+, Flask |
-| Database | SQLite 3 |
-| Frontend | HTML5, Jinja2, CSS3, vanilla JS |
-| Security | Werkzeug hashing, CSRF tokens, parameterized queries |
+| Backend | Python 3.10+, Flask 3.x |
+| Database | SQLite 3 (12 relational tables) |
+| Frontend | HTML5, Jinja2, modular Vanilla CSS3 (`style.css`, `components.css`), vanilla JS |
+| Image & Evidence | Pillow (EXIF/GPS stripping), `hashlib` (SHA-256 digest), `secrets` (48h reply tokens) |
+| Security | Werkzeug hashing, CSRF tokens, rate limiting, parameterized SQL queries |
 | i18n | Custom key-map (`i18n.py`) — Hindi + English |
-| Testing | Python `unittest` — 22 tests, all passing |
+| Testing | Python `unittest` — 29 tests, all passing |
 
 ---
 
 ## 🚀 Setup & Run
 
+### First-Time Setup
 ```bash
 # 1. Clone the repo
 git clone https://github.com/manavsetia008/Annasaathi
 cd Annasaathi
 
-# 2. Create virtual environment
+# 2. Create and activate virtual environment
 python -m venv venv
-
-# Windows
-.\venv\Scripts\activate
-# Linux / macOS
-source venv/bin/activate
+.\venv\Scripts\activate      # Windows
+# source venv/bin/activate   # Linux / macOS
 
 # 3. Install dependencies
 pip install -r requirements.txt
 
-# 4. Seed the database (creates annasaathi.db with demo data)
+# 4. Create & seed the database (creates annasaathi.db with demo data)
 python seed.py
 
-# 5. Run the app
+# 5. Start the app
 python app.py
 ```
 
-Open **http://127.0.0.1:5000** in your browser.
+### Running Again Later
+Once `venv` and `annasaathi.db` are already set up, you only need:
+```bash
+.\venv\Scripts\activate      # Windows (or: source venv/bin/activate)
+python app.py
+```
+
+Open **http://127.0.0.1:5000** in your browser. *(Re-run `python seed.py` only if you want to reset demo data.)*
 
 ---
 
@@ -137,7 +178,7 @@ Seeded automatically by `seed.py`:
 
 ```bash
 python -m unittest discover tests
-# Expected: Ran 22 tests in ~1s — OK
+# Expected: Ran 29 tests in ~1s — OK
 ```
 
 Tests cover: trust score edge cases, price fetch, trend rule, deal state transitions, security, i18n, and report validation.
@@ -162,8 +203,8 @@ Annasaathi/
 │   ├── msp.csv             # Central MSP baseline values by crop
 │   ├── shelf_life.csv      # Crop shelf-life & perishability limits
 │   └── dealers.csv         # Directory of verified local input dealers
-├── templates/          # Jinja2 HTML views (Hindi & English supported)
-├── static/             # Static assets (unified CSS stylesheet)
+├── templates/          # Jinja2 HTML views (incl. deal_detail.html, admin.html, Hindi & English)
+├── static/             # style.css, components.css, and screenshots/
 ├── tests/              # Automated unit tests (unittest)
 └── uploads/            # Evidence image storage (secured with .gitkeep)
 ```
