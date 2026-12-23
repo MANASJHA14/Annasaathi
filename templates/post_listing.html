@@ -33,7 +33,6 @@
         <select id="crop" name="crop" required>
           <option value="Wheat" {% if form and form.get('crop') == 'Wheat' %}selected{% endif %}>Wheat (गेहूं)</option>
           <option value="Paddy (Common)" {% if form and form.get('crop') == 'Paddy (Common)' %}selected{% endif %}>Paddy / Rice (धान)</option>
-          <option value="Mustard" {% if form and form.get('crop') == 'Mustard' %}selected{% endif %}>Mustard (सरसों)</option>
           <option value="Potato" {% if form and form.get('crop') == 'Potato' %}selected{% endif %}>Potato (आलू)</option>
           <option value="Onion" {% if form and form.get('crop') == 'Onion' %}selected{% endif %}>Onion (प्याज़)</option>
           <option value="Tomato" {% if form and form.get('crop') == 'Tomato' %}selected{% endif %}>Tomato (टमाटर)</option>

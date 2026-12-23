@@ -29,20 +29,26 @@
     </div>
     <div class="msp-def-col">
       <span class="msp-def-label">Government Benchmark (MSP)</span>
-      <span class="msp-def-val">&#8377;{{ "{:,}".format(msp) }} <small>/ qt</small></span>
+      <span class="msp-def-val">{% if msp %}&#8377;{{ "{:,}".format(msp) }} <small>/ qt</small>{% else %}No MSP{% endif %}</span>
     </div>
     <div class="msp-def-col">
       <span class="msp-def-label">Price Status</span>
       <div>
-        <span class="badge {{ 'badge-success' if 'sell' in recommendation.lower() else 'badge-warning' }}" style="font-size: 0.9rem; padding: 4px 0;">
-          {{ t("advice_sell") if 'sell' in recommendation.lower() else t("advice_wait") }}
-        </span>
+        {% if recommendation == 'No MSP' %}
+          <span class="cell-muted" style="font-size: 0.9rem;">No MSP for this crop</span>
+        {% else %}
+          <span class="badge {{ 'badge-success' if 'sell' in recommendation.lower() else 'badge-warning' }}" style="font-size: 0.9rem; padding: 4px 0;">
+            {{ t("advice_sell") if 'sell' in recommendation.lower() else t("advice_wait") }}
+          </span>
+        {% endif %}
       </div>
     </div>
   </div>
   <div class="market-summary-note">
     {% if perishable_override %}
       <strong>Fresh crop note:</strong> {{ target_commodity }} lasts only about {{ shelf_life_days }} days in storage, so selling promptly is usually safer than holding for a higher rate.
+    {% elif msp is none %}
+      No official government MSP is notified for {{ target_commodity }}. Compare current mandi rates below before deciding when to sell.
     {% elif 'sell' in recommendation.lower() %}
       Latest {{ target_commodity }} rate (<strong>&#8377;{{ "{:,}".format(latest_commodity_price) }}/qt</strong>) is near or above the MSP level (95% benchmark). Reasonable time to sell.
     {% else %}
