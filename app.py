@@ -139,18 +139,21 @@ def listings():
     q = request.args.get("q", "").strip()
     selected_crop = request.args.get("crop", "").strip()
 
-    # Get distinct crops for the filter dropdown
+    today = _date.today().isoformat()
+
+    # Get distinct crops for the filter dropdown (exclude expired lots)
     crop_rows = conn.execute(
-        "SELECT DISTINCT crop FROM listings WHERE status = 'open' ORDER BY crop"
+        "SELECT DISTINCT crop FROM listings WHERE status = 'open' AND expiry_date >= ? ORDER BY crop",
+        (today,),
     ).fetchall()
     crops = [r["crop"] for r in crop_rows]
 
     query_sql = (
         "SELECT l.id, l.farmer_id, u.name AS farmer_name, u.fpo_name, l.crop, l.quantity_quintal, l.asking_price_per_quintal, l.expiry_date, l.status "
         "FROM listings l JOIN users u ON l.farmer_id = u.id "
-        "WHERE l.status = 'open'"
+        "WHERE l.status = 'open' AND l.expiry_date >= ?"
     )
-    params = []
+    params = [today]
 
     if selected_crop:
         query_sql += " AND l.crop = ?"
@@ -224,7 +227,7 @@ with open(_dealers_file, newline="", encoding="utf-8") as _f:
     _DEALERS_ALL = list(_csv.DictReader(_f))
 _ALL_DISTRICTS = sorted({d["district"] for d in _DEALERS_ALL})
 
-_ALLOWED_CROPS = {"Wheat", "Paddy (Common)", "Mustard", "Potato", "Onion", "Tomato"}
+_ALLOWED_CROPS = {"Wheat", "Paddy (Common)", "Potato", "Onion", "Tomato"}
 
 @app.route("/post-listing", methods=["GET", "POST"])
 @security.login_required
@@ -283,6 +286,9 @@ def contact_listing_route(listing_id):
     if listing["status"] != "open":
         flash("This produce listing is no longer open.", "error")
         return redirect(url_for("listings"))
+    if listing["expiry_date"] and listing["expiry_date"] < _date.today().isoformat():
+        flash("This produce listing has expired.", "error")
+        return redirect(url_for("listings"))
 
     buyer_id = session["uid"]
     farmer_id = listing["farmer_id"]
@@ -306,16 +312,25 @@ def contact_listing_route(listing_id):
                 )
 
             deal = conn.execute(
-                "SELECT id FROM deals WHERE listing_id = ? AND buyer_id = ?",
+                "SELECT id, status FROM deals WHERE listing_id = ? AND buyer_id = ?",
                 (listing_id, buyer_id),
             ).fetchone()
+            asking_total = int(listing["asking_price_per_quintal"] * listing["quantity_quintal"])
             if not deal:
                 conn.execute(
                     "INSERT INTO deals (listing_id, farmer_id, buyer_id, status, proposed_value, contacted_at) "
                     "VALUES (?, ?, ?, 'Contacted', ?, ?)",
-                    (listing_id, farmer_id, buyer_id, int(listing["asking_price_per_quintal"] * listing["quantity_quintal"]), now_utc),
+                    (listing_id, farmer_id, buyer_id, asking_total, now_utc),
                 )
                 flash("Contact initiated! A direct negotiation deal has been opened.", "success")
+            elif deal["status"] == "Expired":
+                conn.execute(
+                    "UPDATE deals SET status = 'Contacted', proposed_value = ?, proposed_by = NULL, proposed_at = NULL, "
+                    "contacted_at = ?, expired_at = NULL, blame = NULL, flagged = 0, flag_reason = NULL WHERE id = ?",
+                    (asking_total, now_utc, deal["id"]),
+                )
+                lg.audit(conn, f"user:{buyer_id}", "reopen_deal", "deal", deal["id"], "Reopened after previous expiry")
+                flash("Your previous negotiation had expired. A fresh negotiation has been reopened.", "success")
             else:
                 flash("You already have an active negotiation for this lot.", "info")
     except Exception:
@@ -516,7 +531,7 @@ def prices():
     if msp_row and msp_row["msp"]:
         calculated_msp = int(msp_row["msp"])
     else:
-        calculated_msp = lg.calculate_msp(latest_price)
+        calculated_msp = None
 
     shelf_row = conn.execute(
         "SELECT shelf_life_days FROM shelf_life WHERE commodity = ?",
@@ -526,9 +541,10 @@ def prices():
     perishable_override = shelf_life_days is not None and shelf_life_days <= 7
 
     recommendation = lg.recommend_action(latest_price, calculated_msp, shelf_life_days=shelf_life_days)
+    today = _date.today().isoformat()
     open_lots_count = conn.execute(
-        "SELECT COUNT(*) FROM listings WHERE status = 'open' AND crop = ?",
-        (target_commodity,),
+        "SELECT COUNT(*) FROM listings WHERE status = 'open' AND crop = ? AND expiry_date >= ?",
+        (target_commodity, today),
     ).fetchone()[0]
 
     return render_template(
@@ -1188,8 +1204,9 @@ def admin_queue():
         "SELECT * FROM admin_actions ORDER BY id DESC LIMIT 20"
     ).fetchall()
 
+    today = _date.today().isoformat()
     stats = {
-        "open_listings": conn.execute("SELECT COUNT(*) FROM listings WHERE status = 'open'").fetchone()[0],
+        "open_listings": conn.execute("SELECT COUNT(*) FROM listings WHERE status = 'open' AND expiry_date >= ?", (today,)).fetchone()[0],
         "flagged_pending": len(flagged_deals),
         "open_notices": sum(1 for n in notices if n["status"] in ("open", "unresolved")),
         "confirmed_deals": conn.execute("SELECT COUNT(*) FROM deals WHERE status = 'Confirmed'").fetchone()[0],
@@ -1306,5 +1323,5 @@ def server_error(e):
 
 
 if __name__ == "__main__":
-    app.run(debug=os.environ.get("FLASK_DEBUG", "1") == "1", host="127.0.0.1", port=5000)
+    app.run(debug=os.environ.get("FLASK_DEBUG", "0") == "1", host="127.0.0.1", port=5000)
 

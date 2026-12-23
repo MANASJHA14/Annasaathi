@@ -241,29 +241,19 @@ def delete_account(conn, user_id, now=None):
 
 
 # ------------------------------------------------------------------ price & MSP helpers
-def calculate_msp(latest_price: int) -> int:
-    """Return a simple MSP value.
-
-    The project specification does not dictate a concrete formula, so we use a
-    lightweight approach that adds a 10 % safety margin and rounds to the nearest
-    integer rupee.
-    """
-    # Ensure we work with an integer rupee amount.
-    if not isinstance(latest_price, int):
-        raise ValueError("latest_price must be an integer rupee amount")
-    msp = int(round(latest_price * 1.10))
-    return msp
-
-
-def recommend_action(latest_price: int, msp: int, shelf_life_days=None) -> str:
-    """Suggest whether the farmer should *Sell now* or *Wait*.
+def recommend_action(latest_price: int, msp=None, shelf_life_days=None) -> str:
+    """Suggest whether the farmer should *Sell now*, *Wait*, or *No MSP*.
 
     • Perishable crops (shelf life <= 7 days) always advise **Sell now**.
+    • If there is no official MSP for the crop (`msp is None`), return **No MSP**
+      instead of inventing a benchmark.
     • Otherwise, if the market price is at least 95 % of the MSP, advise **Sell now**.
     • Otherwise, advise **Wait** for a better price.
     """
     if shelf_life_days is not None and shelf_life_days <= 7:
         return "Sell now"
+    if msp is None:
+        return "No MSP"
     threshold = int(round(msp * 0.95))
     return "Sell now" if latest_price >= threshold else "Wait"
 
