@@ -73,6 +73,8 @@ class DealFlow(unittest.TestCase):
     def test_perishable_override_recommends_sell_now(self):
         self.assertEqual(lg.recommend_action(1000, 2500, shelf_life_days=5), "Sell now")
         self.assertEqual(lg.recommend_action(1000, 2500, shelf_life_days=365), "Wait")
+        self.assertEqual(lg.recommend_action(1450, None, shelf_life_days=90), "No MSP")
+        self.assertEqual(lg.recommend_action(1200, None, shelf_life_days=5), "Sell now")
 
     def test_custom_window_days_and_competing_deal_autoclose(self):
         c = mkdb()
@@ -234,7 +236,28 @@ class Hindi(unittest.TestCase):
 
 
 class RouteSmoke(unittest.TestCase):
-    """Basic GET-request smoke tests for all public pages."""
+    """Basic GET-request smoke tests for all public pages (uses its own temp DB)."""
+    @classmethod
+    def setUpClass(cls):
+        import app as flask_app
+        import seed
+        cls._tmpdir = tempfile.TemporaryDirectory()
+        cls._tmp_db = os.path.join(cls._tmpdir.name, "smoke.db")
+        cls._orig_db = flask_app.DB_PATH
+        cls._orig_seed = seed.DB_PATH
+        flask_app.DB_PATH = cls._tmp_db
+        seed.DB_PATH = cls._tmp_db
+        try:
+            seed.main()
+        finally:
+            seed.DB_PATH = cls._orig_seed
+
+    @classmethod
+    def tearDownClass(cls):
+        import app as flask_app
+        flask_app.DB_PATH = cls._orig_db
+        cls._tmpdir.cleanup()
+
     def setUp(self):
         import app as flask_app
         flask_app.app.config["TESTING"] = True
@@ -268,6 +291,58 @@ class RouteSmoke(unittest.TestCase):
 
         dlr = self.client.get("/dealers").get_data(as_text=True)
         self.assertNotIn("&bull;&bull;&bull;&bull;&bull;", dlr)
+
+    def test_no_msp_crops_expired_lots_and_reopen_deal(self):
+        import re
+        import app as flask_app
+        import seed
+        with tempfile.TemporaryDirectory() as tmpdir:
+            tmp_db = os.path.join(tmpdir, "fixes.db")
+            orig_db, orig_seed = flask_app.DB_PATH, seed.DB_PATH
+            flask_app.DB_PATH = tmp_db
+            seed.DB_PATH = tmp_db
+            seed.main()
+            seed.DB_PATH = orig_seed
+            try:
+                cl = self.app.test_client()
+                # 1. Potato & Onion must show No MSP (never a fabricated 110% benchmark)
+                for crop in ("Potato", "Onion"):
+                    html = cl.get(f"/prices?commodity={crop}").get_data(as_text=True)
+                    self.assertIn("No MSP for this crop", html)
+                    self.assertNotIn("Below MSP (Hold)", html)
+                # Tomato keeps its perishable sell-now note
+                tom_html = cl.get("/prices?commodity=Tomato").get_data(as_text=True)
+                self.assertIn("Fresh crop note:", tom_html)
+
+                # 2. Expired listing (2020) is hidden from /listings and blocked on /contact
+                conn = lg.connect(tmp_db)
+                conn.execute(
+                    "INSERT INTO listings (id, farmer_id, crop, quantity_quintal, asking_price_per_quintal, expiry_date, status) "
+                    "VALUES (901, 1, 'Wheat', 10, 2400, '2020-01-01', 'open')"
+                )
+                with cl.session_transaction() as sess:
+                    sess["uid"] = 101
+                    sess["role"] = "buyer"
+                    sess["name"] = "Suresh Traders"
+                list_html = cl.get("/listings").get_data(as_text=True)
+                self.assertNotIn("/listing/901/contact", list_html)
+                m = re.search(r'name="_csrf" value="([^"]+)"', list_html)
+                csrf_tok = m.group(1) if m else ""
+                r_exp = cl.post("/listing/901/contact", data={"_csrf": csrf_tok}, follow_redirects=True)
+                self.assertIn("This produce listing has expired.", r_exp.get_data(as_text=True))
+
+                # 3. Expired deal on an open, non-expired listing can be reopened
+                conn.execute(
+                    "INSERT INTO deals (id, listing_id, farmer_id, buyer_id, status, proposed_value, contacted_at, expired_at, blame, flagged, flag_reason) "
+                    "VALUES (902, 17, 1, 101, 'Expired', 60000, '2026-01-01T10:00:00', '2026-01-08T10:00:00', 'both', 1, 'expired')"
+                )
+                r_reopen = cl.post("/listing/17/contact", data={"_csrf": csrf_tok}, follow_redirects=True)
+                self.assertIn("reopened", r_reopen.get_data(as_text=True).lower())
+                row = conn.execute("SELECT status, blame, flagged FROM deals WHERE id=902").fetchone()
+                self.assertEqual((row["status"], row["blame"], row["flagged"]), ("Contacted", None, 0))
+                conn.close()
+            finally:
+                flask_app.DB_PATH = orig_db
 
     def test_dealer_token_reply_and_farmer_listing_guard(self):
         import app as flask_app

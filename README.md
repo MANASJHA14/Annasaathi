@@ -41,20 +41,20 @@ Weighted, Bayesian reputation score (0–100) for every dealer and farmer on the
 - Formula: `Score = 70 × Reliability + 30 × Responsiveness − Dispute penalty`
 
 ### 2. Mandi Price Viewer + MSP Check
-- Browse wholesale modal prices across regional mandis (AGMARKNET data)
-- Displays latest modal rate alongside official government MSP benchmarks
+- Browse wholesale modal prices across regional mandis (real AGMARKNET snapshot via `data.gov.in`, `2026-12-23`)
+- Displays latest modal rate alongside official government MSP benchmarks (or "No MSP" for crops without one, like Potato and Onion)
 - Filterable by market name and commodity with sortable date and price columns
 
 ### 3. Sell Now vs Wait Advice
-- Compares latest mandi modal price against 95% of government MSP
-- Labels: **Sell now** / **Wait** with plain-language guidance
-- Shelf-life override: perishable crops (≤7 days shelf life) always advise "Sell now"
+- Compares latest mandi modal price against 95% of government MSP (where notified)
+- Labels: **Good to Sell** / **Below MSP (Hold)** / **No MSP for this crop** with plain-language guidance
+- Shelf-life override: perishable crops (≤7 days shelf life, like Tomato) always advise "Sell now"
 
 ### 4. Crop Marketplace & Deal Lifecycle
-- Farmers post crop lots; buyers browse and propose a price
+- Farmers post crop lots; buyers browse and propose a price (expired lots are hidden and blocked from new deals)
 - Card-based **Active Negotiations** and **Past Deals** in `My Deals`
 - Click any deal to open its full **Deal Timeline** (`/deal/<id>`) showing listing, negotiation, confirmation, expiry blame, and disputes
-- Missed 7-day window auto-expires and counts against trust score; listing closes on confirmation
+- Missed 7-day window auto-expires and counts against trust score; buyers can reopen an expired deal if the lot is still open; listing closes on confirmation
 - Personal deal history shown on trader profiles (`Your Deal History with ...`)
 
 ### 5. Input Dealer Directory
@@ -124,7 +124,7 @@ Weighted, Bayesian reputation score (0–100) for every dealer and farmer on the
 | Image & Evidence | Pillow (EXIF/GPS stripping), `hashlib` (SHA-256 digest), `secrets` (48h reply tokens) |
 | Security | Werkzeug hashing, CSRF tokens, rate limiting, parameterized SQL queries |
 | i18n | Custom key-map (`i18n.py`) — Hindi + English |
-| Testing | Python `unittest` — 29 tests, all passing |
+| Testing | Python `unittest` — 30 tests, all passing |
 
 ---
 
@@ -178,10 +178,10 @@ Seeded automatically by `seed.py`:
 
 ```bash
 python -m unittest discover tests
-# Expected: Ran 29 tests in ~1s — OK
+# Expected: Ran 30 tests in ~7s — OK
 ```
 
-Tests cover: trust score edge cases, price fetch, trend rule, deal state transitions, security, i18n, and report validation.
+Tests run on isolated temporary SQLite databases (no prior `seed.py` needed) and cover: trust score edge cases, No-MSP and perishable advice, expired lot filtering, deal reopening and state transitions, security, i18n, and upload validation.
 
 ---
 
@@ -199,7 +199,7 @@ Annasaathi/
 ├── create_admin.py     # Administrative account provisioner
 ├── requirements.txt    # Project runtime dependencies
 ├── data/
-│   ├── mandi_prices.csv    # Modal price records (AGMARKNET data)
+│   ├── mandi_prices.csv    # Real AGMARKNET mandi modal prices (1,838 rows, 2026-12-23)
 │   ├── msp.csv             # Central MSP baseline values by crop
 │   ├── shelf_life.csv      # Crop shelf-life & perishability limits
 │   └── dealers.csv         # Directory of verified local input dealers
@@ -213,5 +213,6 @@ Annasaathi/
 
 ## 📌 Data Note
 
-- Mandi rates and MSP data are sourced from AGMARKNET datasets.
+- `mandi_prices.csv` contains **1,838 real AGMARKNET mandi price records** across 25 states/UTs for 5 crops (`Wheat`, `Paddy (Common)`, `Potato`, `Onion`, `Tomato`), downloaded from `data.gov.in` (*Current Daily Price of Various Commodities from Various Markets*, resource `9ef84268-d588-465a-a308-a864a43d0070`, snapshot dated `2026-12-23`).
+- `msp.csv` contains official MSP values from DESAGRI statements (with 2026–27 / 2027–28 entries marked for verification).
 - Static CSV snapshots are used so the project runs smoothly offline without needing live API keys.
